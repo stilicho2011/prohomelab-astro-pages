@@ -1,0 +1,769 @@
+<!DOCTYPE html><html lang="ru-RU" dir="ltr" data-scheme="prohomelab" data-theme="light" data-mode="system" data-default-mode="system" data-mode-switch="1" data-fluid="1" data-social-colors="hover" style="--phl-content-width: 48rem"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><script>(function(){const cur = "ru";
+const alts = {"en":"/en/posts/proxmox-backup-server-4-2-installation-guide/"};
+
+      try {
+        const p = localStorage.getItem('phl-lang');
+        if (p && p !== cur && alts[p]) location.replace(alts[p] + location.hash);
+      } catch (e) {}
+    })();</script><title>Proxmox Backup Server 4.2.0 - установка, настройка и резервное копирование Proxmox VE | ProHomeLab</title><meta name="description" content="Подробное руководство по установке и настройке Proxmox Backup Server 4.2.0. Настраиваем хранилище резервных копий для виртуальных машин, контейнеров и физических серверов."><link rel="canonical" href="https://prohomelab.com/posts/proxmox-backup-server-4-2-installation-guide/"><link rel="alternate" hreflang="ru-RU" href="https://prohomelab.com/posts/proxmox-backup-server-4-2-installation-guide/"><link rel="alternate" hreflang="en" href="https://prohomelab.com/en/posts/proxmox-backup-server-4-2-installation-guide/"><link rel="icon" href="/favicon.ico" sizes="any"><link rel="icon" href="/favicon-32x32.png" type="image/png" sizes="32x32"><link rel="icon" href="/favicon-16x16.png" type="image/png" sizes="16x16"><link rel="apple-touch-icon" href="/apple-touch-icon.png" sizes="180x180"><link rel="manifest" href="/site.webmanifest"><meta property="og:site_name" content="ProHomeLab"><meta property="og:title" content="Proxmox Backup Server 4.2.0 - установка, настройка и резервное копирование Proxmox VE"><meta property="og:description" content="Подробное руководство по установке и настройке Proxmox Backup Server 4.2.0. Настраиваем хранилище резервных копий для виртуальных машин, контейнеров и физических серверов."><meta property="og:type" content="article"><meta property="og:url" content="https://prohomelab.com/posts/proxmox-backup-server-4-2-installation-guide/"><meta property="og:locale" content="ru_RU"><meta property="og:image" content="https://prohomelab.com/_astro/featured.39sdxuF4_1GJfeW.jpg"><meta property="og:image:alt" content="Proxmox Backup Server 4.2.0 - установка, настройка и резервное копирование Proxmox VE"><meta property="article:published_time" content="2026-05-31T00:00:00.000Z"><meta property="article:modified_time" content="2026-12-06T00:00:00.000Z"><meta property="article:section" content="Backup"><meta property="article:tag" content="Homelab"><meta property="article:tag" content="Proxmox"><meta property="article:tag" content="PBS"><meta property="article:tag" content="Backup"><meta name="twitter:card" content="summary_large_image"><meta name="yandex-verification" content="103870927"><link rel="alternate" type="application/rss+xml" title="ProHomeLab" href="https://prohomelab.com/index.xml"><script type="application/ld+json">{"@context":"https://schema.org","@type":"Article","articleSection":"Backup","name":"Proxmox Backup Server 4.2.0 - установка, настройка и резервное копирование Proxmox VE","headline":"Proxmox Backup Server 4.2.0 - установка, настройка и резервное копирование Proxmox VE","description":"Подробное руководство по установке и настройке Proxmox Backup Server 4.2.0. Настраиваем хранилище резервных копий для виртуальных машин, контейнеров и физических серверов.","inLanguage":"ru-RU","url":"https://prohomelab.com/posts/proxmox-backup-server-4-2-installation-guide/","author":[{"@type":"Person","name":"Stilicho2011","image":"https://prohomelab.com/avatar-stilicho2011.webp","url":"https://prohomelab.com","sameAs":["https://github.com/stilicho2011/ubuntu_rep","https://t.me/stilicho2011_videos","https://www.youtube.com/@prohomelab","https://boosty.to/stilicho2011"]}],"copyrightYear":"2026","datePublished":"2026-05-31T00:00:00.000Z","dateModified":"2026-12-06T00:00:00.000Z","image":"https://prohomelab.com/_astro/featured.39sdxuF4_1GJfeW.jpg","keywords":["Homelab","Proxmox","PBS","Backup"],"mainEntityOfPage":"https://prohomelab.com/posts/proxmox-backup-server-4-2-installation-guide/","wordCount":2668}</script><script type="application/ld+json">{"@context":"https://schema.org","@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"Главная","item":"https://prohomelab.com/"},{"@type":"ListItem","position":2,"name":"Backup","item":"https://prohomelab.com/posts/backup/"},{"@type":"ListItem","position":3,"name":"Proxmox Backup Server 4.2.0 - установка, настройка и резервное копирование Proxmox VE","item":"https://prohomelab.com/posts/proxmox-backup-server-4-2-installation-guide/"}]}</script><script type="application/ld+json">{"@context":"https://schema.org","@type":"VideoObject","name":"Proxmox Backup Server 4.2.0 - установка, настройка и резервное копирование Proxmox VE","description":"Подробное руководство по установке и настройке Proxmox Backup Server 4.2.0. Настраиваем хранилище резервных копий для виртуальных машин, контейнеров и физических серверов.","thumbnailUrl":["https://i.ytimg.com/vi/BR04yEGZrlo/maxresdefault.jpg"],"uploadDate":"2026-05-31T00:00:00.000Z","embedUrl":"https://www.youtube.com/embed/BR04yEGZrlo","contentUrl":"https://www.youtube.com/watch?v=BR04yEGZrlo"}</script><script>
+      // Light or dark before first paint, so a dark page never flashes white.
+      // data-mode is the choice (system, light, dark), data-theme the result (light or dark).
+      (() => {
+        const d = document.documentElement;
+        const media = matchMedia('(prefers-color-scheme: dark)');
+        let mode = d.dataset.defaultMode || 'system';
+        if (d.dataset.modeSwitch) {
+          try {
+            const saved = localStorage.getItem('phl-theme');
+            if (saved === 'system' || saved === 'light' || saved === 'dark') mode = saved;
+          } catch (e) {}
+        }
+        const apply = () => {
+          d.dataset.mode = mode;
+          d.dataset.theme = mode === 'system' ? (media.matches ? 'dark' : 'light') : mode;
+        };
+        apply();
+        media.addEventListener('change', () => mode === 'system' && apply());
+        window.__phlSetMode = (next) => {
+          mode = next;
+          try {
+            localStorage.setItem('phl-theme', next);
+          } catch (e) {}
+          apply();
+        };
+      })();
+    </script><style>:root:root{--phl-font-body:-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif, 'Apple Color Emoji', 'Segoe UI Emoji', 'Segoe UI Symbol';--phl-font-heading:-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif, 'Apple Color Emoji', 'Segoe UI Emoji', 'Segoe UI Symbol';--phl-font-mono:'SF Mono', SFMono-Regular, Consolas, 'Liberation Mono', Menlo, Courier, monospace}</style><script>(function(){const ym = {"id":"103870927","webvisor":true,"clickmap":true,"trackLinks":true,"accurateTrackBounce":true,"ecommerce":"dataLayer"};
+const ga = {"id":"G-VRHQGK81S9"};
+const umami = {"src":"https://stats.prohomelab.com/script.js","websiteId":"31518a04-7f00-4d16-99f3-759c057c7bf2","recorder":true,"recorderSrc":"https://stats.prohomelab.com/recorder.js"};
+const consent = "opt-in";
+
+      (() => {
+        let started = false;
+        const add = (src, attrs = {}) => {
+          const s = document.createElement('script');
+          s.async = true;
+          s.src = src;
+          for (const [k, v] of Object.entries(attrs)) s.setAttribute(k, v);
+          document.head.appendChild(s);
+        };
+        window.__phlAnalytics = () => {
+          if (started) return;
+          started = true;
+          if (ym) {
+            window.ym = window.ym || function () { (window.ym.a = window.ym.a || []).push(arguments); };
+            window.ym.l = Date.now();
+            add(`https://mc.yandex.ru/metrika/tag.js?id=${ym.id}`);
+            const opts = { ssr: true, webvisor: ym.webvisor, clickmap: ym.clickmap, accurateTrackBounce: ym.accurateTrackBounce, trackLinks: ym.trackLinks };
+            if (ym.ecommerce) opts.ecommerce = ym.ecommerce;
+            window.ym(Number(ym.id), 'init', opts);
+          }
+          if (ga) {
+            window.dataLayer = window.dataLayer || [];
+            window.gtag = function () { window.dataLayer.push(arguments); };
+            window.gtag('js', new Date());
+            window.gtag('config', ga.id);
+            add(`https://www.googletagmanager.com/gtag/js?id=${ga.id}`);
+          }
+          if (umami) {
+            const attrs = { 'data-website-id': umami.websiteId };
+            if (umami.domains) attrs['data-domains'] = umami.domains;
+            add(umami.src, { ...attrs, defer: '' });
+            if (umami.recorder) add(umami.recorderSrc, { ...attrs, defer: '' });
+          }
+        };
+        let choice = null;
+        try { choice = localStorage.getItem('phl-consent'); } catch (e) {}
+        if (consent !== 'opt-in' || choice === 'granted') window.__phlAnalytics();
+      })();
+    })();</script><style>.topic-tool[data-astro-cid-xsfuzkrw]{margin:0 0 1.5rem}.topic-tool[data-astro-cid-xsfuzkrw] a[data-astro-cid-xsfuzkrw]{align-items:center;min-height:44px;font-weight:600;display:inline-flex}
+</style><link rel="stylesheet" href="/_astro/Base.C6Wdo_th.css"></head><body id="top"><template id="phl-lang-en"><div class="phl-langbar" lang="en" role="region" aria-label="This page is available in English"><div class="phl-langbar-inner"><p>This page is available in English</p><div class="phl-langbar-actions"><a href="/en/posts/proxmox-backup-server-4-2-installation-guide/" hreflang="en" data-phl-lang="en">Switch</a><button type="button" data-phl-lang-stay>Stay here</button></div></div></div></template><script>(function(){const data = {"cur":"ru","alts":{"en":"/en/posts/proxmox-backup-server-4-2-installation-guide/"},"match":{"ru":["ru","uk","be","kk"],"en":["en"]},"byLang":{"ru-ru":"ru","en":"en"},"fallback":"en"};
+
+        (() => {
+          const store = (v) => { try { localStorage.setItem('phl-lang', v); } catch (e) {} };
+          // An explicit choice anywhere (language switcher, the bar) is remembered.
+          document.addEventListener('click', (e) => {
+            const go = e.target.closest('[data-phl-lang]');
+            if (go) return store(go.dataset.phlLang);
+            const link = e.target.closest('a[hreflang]');
+            const key = link && data.byLang[link.getAttribute('hreflang').toLowerCase()];
+            if (key) return store(key);
+            const stay = e.target.closest('[data-phl-lang-stay]');
+            if (stay) { store(data.cur); stay.closest('.phl-langbar')?.remove(); }
+          });
+          let saved = null;
+          try { saved = localStorage.getItem('phl-lang'); } catch (e) {}
+          const list = (navigator.languages && navigator.languages.length ? navigator.languages : [navigator.language || ''])
+            .map((l) => String(l).toLowerCase().split('-')[0]);
+          const fits = (key, code) => (data.match[key] || []).includes(code);
+          // The language this reader reads, for other parts of the page (the analytics banner):
+          // the stored choice, else the page language if the browser fits it, else the first
+          // locale the browser fits, else the fallback, else the page language.
+          window.__phlReaderLocale = () => {
+            if (saved && data.match[saved]) return saved;
+            if (list.some((code) => fits(data.cur, code))) return data.cur;
+            for (const code of list) {
+              const key = Object.keys(data.match).find((k) => fits(k, code));
+              if (key) return key;
+            }
+            return data.fallback || data.cur;
+          };
+          if (saved || !Object.keys(data.alts).length) return;
+          if (list.some((code) => fits(data.cur, code))) return;
+          let target = null;
+          for (const code of list) {
+            target = Object.keys(data.alts).find((key) => fits(key, code)) || null;
+            if (target) break;
+          }
+          if (!target && data.fallback && data.fallback !== data.cur && data.alts[data.fallback]) target = data.fallback;
+          const tpl = target && document.getElementById('phl-lang-' + target);
+          if (tpl) document.body.prepend(tpl.content.cloneNode(true));
+        })();
+      })();</script><a class="phl-skip" href="#phl-content">Перейти к тексту</a><header class="phl-header phl-header-sticky"><div class="phl-header-inner"><a class="phl-brand" href="/"><img class="phl-logo phl-logo-light" src="/prohomelab-mark.svg" alt><span class="phl-brand-name">ProHomeLab</span><span class="phl-brand-point" aria-hidden="true"></span></a><nav class="phl-nav" aria-label="Главное меню"><ul class="phl-nav-list"><li><a href="/blog/">Все статьи</a></li><li><details class="phl-dropdown" data-phl-dropdown><summary aria-current="true">Темы<svg xmlns="http://www.w3.org/2000/svg" width="1em" height="1em" viewBox="0 0 24 24" class="phl-icon phl-chevron" aria-hidden="true" focusable="false"><path fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="m6 9l6 6l6-6"/></svg></summary><ul class="phl-dropdown-panel"><li><a href="/posts/">Темы</a></li><li><a href="/posts/authentik/">Authentik</a></li><li><a href="/posts/backup/">Backup</a></li><li><a href="/posts/crowdsec/">Crowdsec</a></li><li><a href="/posts/docker-ui/">Docker UI</a></li><li><a href="/posts/hardware/">Hardware</a></li><li><a href="/posts/media-servers/">Media Servers</a></li><li><a href="/posts/network/">Network</a></li><li><a href="/posts/nextcloud/">Nextcloud</a></li><li><a href="/posts/opnsense/">OPNsense</a></li><li><a href="/posts/pkm/">PKM</a></li><li><a href="/posts/podman/">Podman</a></li><li><a href="/posts/proxmox/">Proxmox</a></li><li><a href="/posts/selfhosting/">Self-hosting</a></li><li><a href="/posts/single-sign-on/">Single Sign On</a></li><li><a href="/posts/terraform/">Terraform</a></li><li><a href="/posts/traefik/">Traefik</a></li></ul></details></li><li><a href="/posts/news/">Новости</a></li><li><a href="/categories/">Категории</a></li><li><a href="/tools/">Инструменты</a></li><li><a href="/about/">О проекте</a></li></ul></nav><div class="phl-header-tools phl-has-mobile-menu"><button type="button" class="phl-search-button" data-phl-search-open aria-label="Поиск" title="Поиск" hidden><svg xmlns="http://www.w3.org/2000/svg" width="1em" height="1em" viewBox="0 0 24 24" class="phl-icon" aria-hidden="true" focusable="false"><g fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2"><path d="m21 21l-4.34-4.34"/><circle cx="11" cy="11" r="8"/></g></svg></button><dialog class="phl-search" data-phl-search aria-label="Поиск"><div class="phl-search-box"><div class="phl-search-field"><svg xmlns="http://www.w3.org/2000/svg" width="1em" height="1em" viewBox="0 0 24 24" class="phl-icon" aria-hidden="true" focusable="false"><g fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2"><path d="m21 21l-4.34-4.34"/><circle cx="11" cy="11" r="8"/></g></svg><input type="search" data-phl-search-input placeholder="Поиск по сайту" aria-label="Поиск по сайту" autocomplete="off" spellcheck="false"><button type="button" class="phl-search-close" data-phl-search-close aria-label="Закрыть"><svg xmlns="http://www.w3.org/2000/svg" width="1em" height="1em" viewBox="0 0 24 24" class="phl-icon" aria-hidden="true" focusable="false"><path fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M18 6L6 18M6 6l12 12"/></svg></button></div><p class="phl-search-status" data-phl-search-status role="status" aria-live="polite"></p><ol class="phl-search-results" data-phl-search-results></ol><button type="button" class="phl-search-more" data-phl-search-more hidden>Показать еще</button></div></dialog><script>(function(){const options = {"shortcut":true,"pageSize":8,"text":{"noResults":"Ничего не найдено","loading":"Ищу","unavailable":"Поиск работает на собранном сайте (astro build)","more":"Показать еще"}};
+
+  (() => {
+    const open = document.querySelector('[data-phl-search-open]');
+    const dialog = document.querySelector('[data-phl-search]');
+    if (!open || !dialog || typeof dialog.showModal !== 'function') return;
+    const input = dialog.querySelector('[data-phl-search-input]');
+    const list = dialog.querySelector('[data-phl-search-results]');
+    const status = dialog.querySelector('[data-phl-search-status]');
+    const more = dialog.querySelector('[data-phl-search-more]');
+    const t = options.text;
+    let pagefind = null;
+    let failed = false;
+    let results = [];
+    let shown = 0;
+    let query = 0;
+    open.hidden = false;
+
+    const load = async () => {
+      if (pagefind || failed) return pagefind;
+      try {
+        pagefind = await import(/* @vite-ignore */ '/pagefind/pagefind.js');
+        await pagefind.init();
+      } catch (e) {
+        failed = true;
+        pagefind = null;
+      }
+      return pagefind;
+    };
+    const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
+    const render = async () => {
+      const page = results.slice(shown, shown + options.pageSize);
+      const id = query;
+      const data = await Promise.all(page.map((r) => r.data()));
+      if (id !== query) return;
+      for (const d of data) {
+        const li = document.createElement('li');
+        const sub = (d.sub_results || []).filter((x) => x.url !== d.url).slice(0, 2);
+        li.innerHTML =
+          `<a class="phl-search-hit" href="${esc(d.url)}"><span class="phl-search-title">${esc(d.meta?.title || d.url)}</span>` +
+          `<span class="phl-search-excerpt">${d.excerpt || ''}</span></a>` +
+          (sub.length
+            ? `<ul class="phl-search-sub">${sub.map((x) => `<li><a href="${esc(x.url)}">${esc(x.title)}</a></li>`).join('')}</ul>`
+            : '');
+        list.appendChild(li);
+      }
+      shown += page.length;
+      more.hidden = shown >= results.length;
+    };
+    const run = async () => {
+      const term = input.value.trim();
+      const id = ++query;
+      list.innerHTML = '';
+      more.hidden = true;
+      shown = 0;
+      if (!term) { status.textContent = ''; return; }
+      status.textContent = t.loading;
+      const pf = await load();
+      if (id !== query) return;
+      if (!pf) { status.textContent = t.unavailable; return; }
+      const res = await pf.debouncedSearch(term, {}, 200);
+      if (res === null || id !== query) return;
+      results = res.results;
+      status.textContent = results.length ? '' : t.noResults;
+      await render();
+    };
+
+    const show = () => {
+      dialog.showModal();
+      input.focus();
+      input.select();
+      load();
+    };
+    open.addEventListener('click', show);
+    dialog.querySelector('[data-phl-search-close]').addEventListener('click', () => dialog.close());
+    // A click on the backdrop (outside the box) closes the dialog.
+    dialog.addEventListener('click', (e) => { if (e.target === dialog) dialog.close(); });
+    input.addEventListener('input', run);
+    more.addEventListener('click', render);
+    // Enter opens the first result.
+    input.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter') {
+        const first = list.querySelector('a');
+        if (first) { e.preventDefault(); location.href = first.href; }
+      }
+    });
+    if (options.shortcut) {
+      document.addEventListener('keydown', (e) => {
+        if (dialog.open) return;
+        const typing = /^(input|textarea|select)$/i.test(e.target.tagName) || e.target.isContentEditable;
+        if ((e.key === '/' && !typing) || (e.key.toLowerCase() === 'k' && (e.ctrlKey || e.metaKey))) {
+          e.preventDefault();
+          show();
+        }
+      });
+    }
+  })();
+})();</script><ul class="phl-social-links phl-header-social" aria-label="Соцсети"><li><a href="https://www.youtube.com/@prohomelab" rel="me noopener noreferrer" target="_blank" aria-label="YouTube" title="YouTube" style="--phl-brand-l:#ff0000;--phl-brand-d:#ff0000" data-phl-brand><svg xmlns="http://www.w3.org/2000/svg" width="1em" height="1em" viewBox="0 0 24 24" class="phl-icon" aria-hidden="true" focusable="false"><path fill="currentColor" d="M23.498 6.186a3.02 3.02 0 0 0-2.122-2.136C19.505 3.545 12 3.545 12 3.545s-7.505 0-9.377.505A3.02 3.02 0 0 0 .502 6.186C0 8.07 0 12 0 12s0 3.93.502 5.814a3.02 3.02 0 0 0 2.122 2.136c1.871.505 9.376.505 9.376.505s7.505 0 9.377-.505a3.02 3.02 0 0 0 2.122-2.136C24 15.93 24 12 24 12s0-3.93-.502-5.814M9.545 15.568V8.432L15.818 12z"/></svg></a></li><li><a href="https://github.com/stilicho2011/ubuntu_rep" rel="me noopener noreferrer" target="_blank" aria-label="GitHub" title="GitHub" style="--phl-brand-l:#181717" data-phl-brand><svg xmlns="http://www.w3.org/2000/svg" width="1em" height="1em" viewBox="0 0 24 24" class="phl-icon" aria-hidden="true" focusable="false"><path fill="currentColor" d="M12 .297c-6.63 0-12 5.373-12 12c0 5.303 3.438 9.8 8.205 11.385c.6.113.82-.258.82-.577c0-.285-.01-1.04-.015-2.04c-3.338.724-4.042-1.61-4.042-1.61C4.422 18.07 3.633 17.7 3.633 17.7c-1.087-.744.084-.729.084-.729c1.205.084 1.838 1.236 1.838 1.236c1.07 1.835 2.809 1.305 3.495.998c.108-.776.417-1.305.76-1.605c-2.665-.3-5.466-1.332-5.466-5.93c0-1.31.465-2.38 1.235-3.22c-.135-.303-.54-1.523.105-3.176c0 0 1.005-.322 3.3 1.23c.96-.267 1.98-.399 3-.405c1.02.006 2.04.138 3 .405c2.28-1.552 3.285-1.23 3.285-1.23c.645 1.653.24 2.873.12 3.176c.765.84 1.23 1.91 1.23 3.22c0 4.61-2.805 5.625-5.475 5.92c.42.36.81 1.096.81 2.22c0 1.606-.015 2.896-.015 3.286c0 .315.21.69.825.57C20.565 22.092 24 17.592 24 12.297c0-6.627-5.373-12-12-12"/></svg></a></li><li><a href="https://t.me/stilicho2011_videos" rel="me noopener noreferrer" target="_blank" aria-label="Telegram" title="Telegram" style="--phl-brand-l:#1991cd;--phl-brand-d:#26a5e4" data-phl-brand><svg xmlns="http://www.w3.org/2000/svg" width="1em" height="1em" viewBox="0 0 24 24" class="phl-icon" aria-hidden="true" focusable="false"><path fill="currentColor" d="M11.944 0A12 12 0 0 0 0 12a12 12 0 0 0 12 12a12 12 0 0 0 12-12A12 12 0 0 0 12 0zm4.962 7.224c.1-.002.321.023.465.14a.5.5 0 0 1 .171.325c.016.093.036.306.02.472c-.18 1.898-.962 6.502-1.36 8.627c-.168.9-.499 1.201-.82 1.23c-.696.065-1.225-.46-1.9-.902c-1.056-.693-1.653-1.124-2.678-1.8c-1.185-.78-.417-1.21.258-1.91c.177-.184 3.247-2.977 3.307-3.23c.007-.032.014-.15-.056-.212s-.174-.041-.249-.024q-.159.037-5.061 3.345q-.72.495-1.302.48c-.428-.008-1.252-.241-1.865-.44c-.752-.245-1.349-.374-1.297-.789q.04-.324.893-.663q5.247-2.286 6.998-3.014c3.332-1.386 4.025-1.627 4.476-1.635"/></svg></a></li><li><a href="https://boosty.to/stilicho2011" rel="me noopener noreferrer" target="_blank" aria-label="Boosty" title="Boosty" style="--phl-brand-l:#f05822;--phl-brand-d:#f15f2c" data-phl-brand><svg xmlns="http://www.w3.org/2000/svg" width="1em" height="1em" viewBox="0 0 24 24" class="phl-icon" aria-hidden="true" focusable="false"><path fill="currentColor" d="M2.661 14.337L6.801 0h6.362L11.88 4.444l-.038.077l-3.378 11.733h3.15q-1.982 4.934-3.086 7.733c-5.816-.063-7.442-4.228-6.02-9.155M8.554 24l7.67-11.035h-3.25l2.83-7.073c4.852.508 7.137 4.33 5.791 8.952C20.16 19.81 14.344 24 8.68 24h-.127z"/></svg></a></li></ul><a class="phl-lang-link" href="/en/posts/proxmox-backup-server-4-2-installation-guide/" hreflang="en" lang="en" title="Язык" data-phl-lang="en">EN</a><button type="button" class="phl-mode-switch" data-phl-mode-switch data-labels="{&quot;system&quot;:&quot;Как в системе&quot;,&quot;light&quot;:&quot;Светлое&quot;,&quot;dark&quot;:&quot;Темное&quot;}" data-title="Оформление" aria-label="Оформление" title="Оформление"><span class="phl-mode-icon" data-for="system"><svg xmlns="http://www.w3.org/2000/svg" width="1em" height="1em" viewBox="0 0 24 24" class="phl-icon" aria-hidden="true" focusable="false"><g fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2"><rect width="20" height="14" x="2" y="3" rx="2"/><path d="M8 21h8m-4-4v4"/></g></svg></span><span class="phl-mode-icon" data-for="light"><svg xmlns="http://www.w3.org/2000/svg" width="1em" height="1em" viewBox="0 0 24 24" class="phl-icon" aria-hidden="true" focusable="false"><g fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M4.93 4.93l1.41 1.41m11.32 11.32l1.41 1.41M2 12h2m16 0h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/></g></svg></span><span class="phl-mode-icon" data-for="dark"><svg xmlns="http://www.w3.org/2000/svg" width="1em" height="1em" viewBox="0 0 24 24" class="phl-icon" aria-hidden="true" focusable="false"><path fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M20.985 12.486a9 9 0 1 1-9.473-9.472c.405-.022.617.46.402.803a6 6 0 0 0 8.268 8.268c.344-.215.825-.004.803.401"/></svg></span></button><script>
+  (() => {
+    const order = ['system', 'light', 'dark'];
+    const label = (b) => {
+      const mode = document.documentElement.dataset.mode || 'system';
+      const names = JSON.parse(b.dataset.labels || '{}');
+      const text = `${b.dataset.title}: ${names[mode] || mode}`;
+      b.setAttribute('aria-label', text);
+      b.title = text;
+    };
+    document.querySelectorAll('[data-phl-mode-switch]:not([data-ready])').forEach((b) => {
+      b.dataset.ready = '';
+      label(b);
+      b.addEventListener('click', () => {
+        const now = document.documentElement.dataset.mode || 'system';
+        const next = order[(order.indexOf(now) + 1) % order.length];
+        if (window.__phlSetMode) window.__phlSetMode(next);
+        document.querySelectorAll('[data-phl-mode-switch]').forEach(label);
+      });
+    });
+  })();
+</script><details class="phl-mobile-menu" data-phl-dropdown><summary aria-label="Меню"><span class="phl-mobile-open"><svg xmlns="http://www.w3.org/2000/svg" width="1em" height="1em" viewBox="0 0 24 24" class="phl-icon" aria-hidden="true" focusable="false"><path fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 5h16M4 12h16M4 19h16"/></svg></span><span class="phl-mobile-close"><svg xmlns="http://www.w3.org/2000/svg" width="1em" height="1em" viewBox="0 0 24 24" class="phl-icon" aria-hidden="true" focusable="false"><path fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M18 6L6 18M6 6l12 12"/></svg></span></summary><nav class="phl-mobile-panel" aria-label="Главное меню"><ul class="phl-mobile-list"><li><a href="/blog/">Все статьи</a></li><li><details><summary>Темы<svg xmlns="http://www.w3.org/2000/svg" width="1em" height="1em" viewBox="0 0 24 24" class="phl-icon phl-chevron" aria-hidden="true" focusable="false"><path fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="m6 9l6 6l6-6"/></svg></summary><ul><li><a href="/posts/">Темы</a></li><li><a href="/posts/authentik/">Authentik</a></li><li><a href="/posts/backup/">Backup</a></li><li><a href="/posts/crowdsec/">Crowdsec</a></li><li><a href="/posts/docker-ui/">Docker UI</a></li><li><a href="/posts/hardware/">Hardware</a></li><li><a href="/posts/media-servers/">Media Servers</a></li><li><a href="/posts/network/">Network</a></li><li><a href="/posts/nextcloud/">Nextcloud</a></li><li><a href="/posts/opnsense/">OPNsense</a></li><li><a href="/posts/pkm/">PKM</a></li><li><a href="/posts/podman/">Podman</a></li><li><a href="/posts/proxmox/">Proxmox</a></li><li><a href="/posts/selfhosting/">Self-hosting</a></li><li><a href="/posts/single-sign-on/">Single Sign On</a></li><li><a href="/posts/terraform/">Terraform</a></li><li><a href="/posts/traefik/">Traefik</a></li></ul></details></li><li><a href="/posts/news/">Новости</a></li><li><a href="/categories/">Категории</a></li><li><a href="/tools/">Инструменты</a></li><li><a href="/about/">О проекте</a></li></ul><ul class="phl-social-links phl-mobile-social" aria-label="Соцсети"><li><a href="https://www.youtube.com/@prohomelab" rel="me noopener noreferrer" target="_blank" aria-label="YouTube" title="YouTube" style="--phl-brand-l:#ff0000;--phl-brand-d:#ff0000" data-phl-brand><svg xmlns="http://www.w3.org/2000/svg" width="1em" height="1em" viewBox="0 0 24 24" class="phl-icon" aria-hidden="true" focusable="false"><path fill="currentColor" d="M23.498 6.186a3.02 3.02 0 0 0-2.122-2.136C19.505 3.545 12 3.545 12 3.545s-7.505 0-9.377.505A3.02 3.02 0 0 0 .502 6.186C0 8.07 0 12 0 12s0 3.93.502 5.814a3.02 3.02 0 0 0 2.122 2.136c1.871.505 9.376.505 9.376.505s7.505 0 9.377-.505a3.02 3.02 0 0 0 2.122-2.136C24 15.93 24 12 24 12s0-3.93-.502-5.814M9.545 15.568V8.432L15.818 12z"/></svg></a></li><li><a href="https://github.com/stilicho2011/ubuntu_rep" rel="me noopener noreferrer" target="_blank" aria-label="GitHub" title="GitHub" style="--phl-brand-l:#181717" data-phl-brand><svg xmlns="http://www.w3.org/2000/svg" width="1em" height="1em" viewBox="0 0 24 24" class="phl-icon" aria-hidden="true" focusable="false"><path fill="currentColor" d="M12 .297c-6.63 0-12 5.373-12 12c0 5.303 3.438 9.8 8.205 11.385c.6.113.82-.258.82-.577c0-.285-.01-1.04-.015-2.04c-3.338.724-4.042-1.61-4.042-1.61C4.422 18.07 3.633 17.7 3.633 17.7c-1.087-.744.084-.729.084-.729c1.205.084 1.838 1.236 1.838 1.236c1.07 1.835 2.809 1.305 3.495.998c.108-.776.417-1.305.76-1.605c-2.665-.3-5.466-1.332-5.466-5.93c0-1.31.465-2.38 1.235-3.22c-.135-.303-.54-1.523.105-3.176c0 0 1.005-.322 3.3 1.23c.96-.267 1.98-.399 3-.405c1.02.006 2.04.138 3 .405c2.28-1.552 3.285-1.23 3.285-1.23c.645 1.653.24 2.873.12 3.176c.765.84 1.23 1.91 1.23 3.22c0 4.61-2.805 5.625-5.475 5.92c.42.36.81 1.096.81 2.22c0 1.606-.015 2.896-.015 3.286c0 .315.21.69.825.57C20.565 22.092 24 17.592 24 12.297c0-6.627-5.373-12-12-12"/></svg></a></li><li><a href="https://t.me/stilicho2011_videos" rel="me noopener noreferrer" target="_blank" aria-label="Telegram" title="Telegram" style="--phl-brand-l:#1991cd;--phl-brand-d:#26a5e4" data-phl-brand><svg xmlns="http://www.w3.org/2000/svg" width="1em" height="1em" viewBox="0 0 24 24" class="phl-icon" aria-hidden="true" focusable="false"><path fill="currentColor" d="M11.944 0A12 12 0 0 0 0 12a12 12 0 0 0 12 12a12 12 0 0 0 12-12A12 12 0 0 0 12 0zm4.962 7.224c.1-.002.321.023.465.14a.5.5 0 0 1 .171.325c.016.093.036.306.02.472c-.18 1.898-.962 6.502-1.36 8.627c-.168.9-.499 1.201-.82 1.23c-.696.065-1.225-.46-1.9-.902c-1.056-.693-1.653-1.124-2.678-1.8c-1.185-.78-.417-1.21.258-1.91c.177-.184 3.247-2.977 3.307-3.23c.007-.032.014-.15-.056-.212s-.174-.041-.249-.024q-.159.037-5.061 3.345q-.72.495-1.302.48c-.428-.008-1.252-.241-1.865-.44c-.752-.245-1.349-.374-1.297-.789q.04-.324.893-.663q5.247-2.286 6.998-3.014c3.332-1.386 4.025-1.627 4.476-1.635"/></svg></a></li><li><a href="https://boosty.to/stilicho2011" rel="me noopener noreferrer" target="_blank" aria-label="Boosty" title="Boosty" style="--phl-brand-l:#f05822;--phl-brand-d:#f15f2c" data-phl-brand><svg xmlns="http://www.w3.org/2000/svg" width="1em" height="1em" viewBox="0 0 24 24" class="phl-icon" aria-hidden="true" focusable="false"><path fill="currentColor" d="M2.661 14.337L6.801 0h6.362L11.88 4.444l-.038.077l-3.378 11.733h3.15q-1.982 4.934-3.086 7.733c-5.816-.063-7.442-4.228-6.02-9.155M8.554 24l7.67-11.035h-3.25l2.83-7.073c4.852.508 7.137 4.33 5.791 8.952C20.16 19.81 14.344 24 8.68 24h-.127z"/></svg></a></li></ul><p class="phl-mobile-mode"><span>Оформление</span><button type="button" class="phl-mode-switch" data-phl-mode-switch data-labels="{&quot;system&quot;:&quot;Как в системе&quot;,&quot;light&quot;:&quot;Светлое&quot;,&quot;dark&quot;:&quot;Темное&quot;}" data-title="Оформление" aria-label="Оформление" title="Оформление"><span class="phl-mode-icon" data-for="system"><svg xmlns="http://www.w3.org/2000/svg" width="1em" height="1em" viewBox="0 0 24 24" class="phl-icon" aria-hidden="true" focusable="false"><g fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2"><rect width="20" height="14" x="2" y="3" rx="2"/><path d="M8 21h8m-4-4v4"/></g></svg></span><span class="phl-mode-icon" data-for="light"><svg xmlns="http://www.w3.org/2000/svg" width="1em" height="1em" viewBox="0 0 24 24" class="phl-icon" aria-hidden="true" focusable="false"><g fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M4.93 4.93l1.41 1.41m11.32 11.32l1.41 1.41M2 12h2m16 0h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/></g></svg></span><span class="phl-mode-icon" data-for="dark"><svg xmlns="http://www.w3.org/2000/svg" width="1em" height="1em" viewBox="0 0 24 24" class="phl-icon" aria-hidden="true" focusable="false"><path fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M20.985 12.486a9 9 0 1 1-9.473-9.472c.405-.022.617.46.402.803a6 6 0 0 0 8.268 8.268c.344-.215.825-.004.803.401"/></svg></span></button><script>
+  (() => {
+    const order = ['system', 'light', 'dark'];
+    const label = (b) => {
+      const mode = document.documentElement.dataset.mode || 'system';
+      const names = JSON.parse(b.dataset.labels || '{}');
+      const text = `${b.dataset.title}: ${names[mode] || mode}`;
+      b.setAttribute('aria-label', text);
+      b.title = text;
+    };
+    document.querySelectorAll('[data-phl-mode-switch]:not([data-ready])').forEach((b) => {
+      b.dataset.ready = '';
+      label(b);
+      b.addEventListener('click', () => {
+        const now = document.documentElement.dataset.mode || 'system';
+        const next = order[(order.indexOf(now) + 1) % order.length];
+        if (window.__phlSetMode) window.__phlSetMode(next);
+        document.querySelectorAll('[data-phl-mode-switch]').forEach(label);
+      });
+    });
+  })();
+</script></p></nav></details></div></div></header><script>
+  // Close open menus on outside click, on Escape, and when another one opens.
+  (() => {
+    if (window.__phlDropdowns) return;
+    window.__phlDropdowns = true;
+    const all = () => document.querySelectorAll('[data-phl-dropdown][open]');
+    document.addEventListener('click', (e) => {
+      all().forEach((d) => {
+        if (!d.contains(e.target)) d.removeAttribute('open');
+      });
+    });
+    document.addEventListener('keydown', (e) => {
+      if (e.key !== 'Escape') return;
+      all().forEach((d) => {
+        d.removeAttribute('open');
+        d.querySelector('summary')?.focus();
+      });
+    });
+    document.addEventListener(
+      'toggle',
+      (e) => {
+        const d = e.target;
+        if (!d.matches?.('[data-phl-dropdown]') || !d.open) return;
+        all().forEach((o) => o !== d && !o.contains(d) && o.removeAttribute('open'));
+      },
+      true,
+    );
+  })();
+</script><main class="phl-main" id="phl-content" tabindex="-1"><div class="phl-progress" aria-hidden="true"><span></span></div><div class="phl-article-grid phl-has-toc"><article class="phl-article" data-pagefind-body><nav class="phl-breadcrumbs" aria-label="Breadcrumbs"><ol><li><a href="/">Главная</a></li><li><a href="/posts/backup/">Backup</a></li><li><span aria-current="page">Proxmox Backup Server 4.2.0 - установка, настройка и резервное копирование Proxmox VE</span></li></ol></nav><header class="phl-article-header"><p class="phl-eyebrow">Backup</p><h1 data-pagefind-meta="title">Proxmox Backup Server 4.2.0 - установка, настройка и резервное копирование Proxmox VE</h1><p class="phl-meta"><span class="phl-meta-authors"><a href="/authors/stilicho2011/">Stilicho2011</a></span><time datetime="2026-05-31T00:00:00.000Z">31 мая 2026 г.</time><span>Обновлено <time datetime="2026-12-06T00:00:00.000Z">6 декабря 2026 г.</time></span><span>13 мин чтения</span><span class="phl-views">194 просмотра</span></p></header><div class="phl-article-tools"><p class="phl-translations">Эта статья на других языках: <a href="/en/posts/proxmox-backup-server-4-2-installation-guide/" hreflang="en">EN</a></p><button type="button" class="phl-zen-toggle" data-phl-zen data-on="Режим чтения" data-off="Выйти из режима чтения" aria-pressed="false">Режим чтения</button></div><div class="phl-embed phl-yt phl-article-video" data-yt-id="BR04yEGZrlo"><a class="phl-yt-link" href="https://www.youtube.com/watch?v=BR04yEGZrlo" target="_blank" rel="noopener" aria-label="Proxmox Backup Server 4.2.0 - установка, настройка и резервное копирование Proxmox VE"><img src="https://i.ytimg.com/vi/BR04yEGZrlo/hqdefault.jpg" alt="Proxmox Backup Server 4.2.0 - установка, настройка и резервное копирование Proxmox VE" width="480" height="360" loading="eager" decoding="async"><span class="phl-yt-play" aria-hidden="true"></span></a></div><details class="phl-series"><summary>Часть 3 из 4 в серии <a href="/series/backup/">Backup</a></summary><ol><li><a href="/posts/duplicati/">Duplicati - резервное копирование с шифрованием для домашнего сервера</a></li><li><a href="/posts/zerobyte/">Zerobyte - автоматизация резервного копирования для self-hosted инфраструктуры</a></li><li><span aria-current="page">Proxmox Backup Server 4.2.0 - установка, настройка и резервное копирование Proxmox VE</span></li><li><a href="/posts/vinchin-backup-proxmox/">Vinchin Backup &amp; Recovery V9.0 SP3 - обзор и практика на Proxmox VE</a></li></ol></details><details class="phl-toc" data-phl-toc><summary class="phl-toc-title">Содержание</summary><nav aria-label="Содержание"><ul><li class="depth-2"><a href="#предисловие" data-phl-toc-link="предисловие">Предисловие</a></li><li class="depth-2"><a href="#что-нового-в-proxmox-backup-server-42" data-phl-toc-link="что-нового-в-proxmox-backup-server-42">Что нового в Proxmox Backup Server 4.2</a></li><li class="depth-2"><a href="#что-такое-datastore-в-proxmox-backup-server" data-phl-toc-link="что-такое-datastore-в-proxmox-backup-server">Что такое Datastore в Proxmox Backup Server</a></li><li class="depth-3"><a href="#что-находится-внутри-datastore" data-phl-toc-link="что-находится-внутри-datastore">Что находится внутри Datastore</a></li><li class="depth-3"><a href="#как-работает-дедупликация" data-phl-toc-link="как-работает-дедупликация">Как работает дедупликация</a></li><li class="depth-3"><a href="#несколько-datastore-на-одном-pbs" data-phl-toc-link="несколько-datastore-на-одном-pbs">Несколько Datastore на одном PBS</a></li><li class="depth-2"><a href="#системные-требования" data-phl-toc-link="системные-требования">Системные требования</a></li><li class="depth-3"><a href="#минимальные-требования" data-phl-toc-link="минимальные-требования">Минимальные требования</a></li><li class="depth-3"><a href="#рекомендуемые-требования" data-phl-toc-link="рекомендуемые-требования">Рекомендуемые требования</a></li><li class="depth-3"><a href="#тестовый-стенд" data-phl-toc-link="тестовый-стенд">Тестовый стенд</a></li><li class="depth-2"><a href="#установка-proxmox-backup-server" data-phl-toc-link="установка-proxmox-backup-server">Установка Proxmox Backup Server</a></li><li class="depth-2"><a href="#первоначальная-настройка" data-phl-toc-link="первоначальная-настройка">Первоначальная настройка</a></li><li class="depth-2"><a href="#подготовка-дискового-пространства-и-настройка-datastore" data-phl-toc-link="подготовка-дискового-пространства-и-настройка-datastore">Подготовка дискового пространства и настройка Datastore</a></li><li class="depth-2"><a href="#создание-datastore" data-phl-toc-link="создание-datastore">Создание datastore</a></li><li class="depth-2"><a href="#подключение-созданных-datastore-к-proxmox-virtual-environment" data-phl-toc-link="подключение-созданных-datastore-к-proxmox-virtual-environment">Подключение созданных datastore к Proxmox Virtual Environment</a></li><li class="depth-3"><a href="#убедитесь-что-datastore-создан-в-pbs" data-phl-toc-link="убедитесь-что-datastore-создан-в-pbs">Убедитесь, что datastore создан в PBS</a></li><li class="depth-3"><a href="#добавление-pbs-в-proxmox-ve" data-phl-toc-link="добавление-pbs-в-proxmox-ve">Добавление PBS в Proxmox VE</a></li><li class="depth-3"><a href="#заполнение-параметров" data-phl-toc-link="заполнение-параметров">Заполнение параметров</a></li><li class="depth-3"><a href="#результат-подключения" data-phl-toc-link="результат-подключения">Результат подключения</a></li><li class="depth-2"><a href="#принцип-работы-pve-в-связке-с-pbs" data-phl-toc-link="принцип-работы-pve-в-связке-с-pbs">Принцип работы PVE в связке с PBS</a></li><li class="depth-2"><a href="#настройка-работы-с-бэкапами-в-pbs" data-phl-toc-link="настройка-работы-с-бэкапами-в-pbs">Настройка работы с бэкапами в PBS</a></li><li class="depth-3"><a href="#настройка-prune-job-garbage-collection-и-verification-job-в-proxmox-backup-server" data-phl-toc-link="настройка-prune-job-garbage-collection-и-verification-job-в-proxmox-backup-server">Настройка Prune Job, Garbage Collection и Verification Job в Proxmox Backup Server</a></li><li class="depth-3"><a href="#правильный-порядок-выполнения-задач" data-phl-toc-link="правильный-порядок-выполнения-задач">Правильный порядок выполнения задач</a></li><li class="depth-2"><a href="#настройка-синхронизации-между-datastore" data-phl-toc-link="настройка-синхронизации-между-datastore">Настройка синхронизации между datastore</a></li><li class="depth-2"><a href="#выводы" data-phl-toc-link="выводы">Выводы</a></li></ul></nav></details><div class="phl-prose"><!--phl-feed-start--><h2 id="предисловие">Предисловие</h2>
+<p>Откровенно говоря, я не планировал ни снимать новое видео про Proxmox Backup Server, ни писать полноценную статью. Но меня угораздило быстро обновить Proxmox VE до новой версии ядра 7.0.0.3.</p>
+<p>В результате система перестала загружаться и стабильно уходила в kernel panic с неприятным розовым экраном. Откат на предыдущую версию ядра в моем случае не сработал.</p>
+<p>Поиск на официальном форуме Proxmox показал, что проблема не единичная, а носит массовый характер. В итоге мне пришлось переустановить ноду с нуля.</p>
+<p>Для обычного пользователя это могло бы означать потерю всей информации, хранящейся в виртуальных машинах или LXC-контейнерах. Однако я использую Proxmox Backup Server, а бэкапы хранятся на NAS, поэтому отделался, можно сказать, легким испугом.</p>
+<p>Мне пришлось заново развернуть ноду, установить PBS, подключить старый datastore и восстановить все из бэкапов.</p>
+<p>После этого я поделился ситуацией в Telegram-канале, предупредил о проблемах свежей сборки ядра Proxmox VE и напомнил о важности резервного копирования. В ответ мне предложили <del>пойти кое-куда</del> записать свежий обзорный ролик о восстановлении ноды.</p>
+<p>Хотя у меня на канале уже есть видео про PBS, оно по меркам индустрии уже заметно устарело. Поэтому я решил обновить материал.</p>
+<p>В этой статье я не просто разберу настройку Proxmox Backup Server, но и покажу свой реальный сценарий: создание двух datastore - для «горячих» и «холодных» бэкапов.</p>
+<hr>
+<h2 id="что-нового-в-proxmox-backup-server-42">Что нового в Proxmox Backup Server 4.2</h2>
+<p>Резервное копирование в <a href="https://prohomelab.com/posts/homelabbing/">homelab</a> удобно выносить на специализированный инструмент. Proxmox Backup Server (PBS) делает инкрементальные бэкапы виртуальных машин, LXC-контейнеров и физических серверов с клиентской и серверной дедупликацией и сжатием, а в 4-й ветке заметно обновился:</p>
+<ul>
+<li>поддержка S3-совместимых хранилищ в качестве бэкенда;</li>
+<li>улучшенные задачи синхронизации (включая Push-направление);</li>
+<li>расширенная работа с namespace и datastore;</li>
+<li>обновление базовой системы до Debian 13.</li>
+</ul>
+<p>Ниже мы установим Proxmox Backup Server 4.2, подготовим локальный и сетевой datastore, подключим их к Proxmox VE и настроим цикл жизни копий.</p>
+<hr>
+<h2 id="что-такое-datastore-в-proxmox-backup-server">Что такое Datastore в Proxmox Backup Server</h2>
+<p>Datastore в Proxmox Backup Server (PBS) - это основное хранилище резервных копий: каталог или логический раздел, где лежат сами данные, индексы, метаданные и информация о дедупликации.</p>
+<h3 id="что-находится-внутри-datastore">Что находится внутри Datastore</h3>
+<p>Если при создании Datastore указать путь <code>/mnt/backup/pbs-datastore</code>, PBS развернет внутри следующую структуру:</p>
+<div class="expressive-code"><link rel="stylesheet" href="/_astro/ec.otfqh.css"><script type="module" src="/_astro/ec.0vx5m.js"></script><figure class="frame"><figcaption class="header"></figcaption><pre data-language="text"><code><div class="ec-line"><div class="code"><span style="--0:#24292e;--1:#e1e4e8">pbs-datastore/</span></div></div><div class="ec-line"><div class="code"><span style="--0:#24292e;--1:#e1e4e8">├── .chunks/</span></div></div><div class="ec-line"><div class="code"><span style="--0:#24292e;--1:#e1e4e8">├── vm/</span></div></div><div class="ec-line"><div class="code"><span style="--0:#24292e;--1:#e1e4e8">├── ct/</span></div></div><div class="ec-line"><div class="code"><span style="--0:#24292e;--1:#e1e4e8">├── host/</span></div></div><div class="ec-line"><div class="code"><span style="--0:#24292e;--1:#e1e4e8">└── .lock</span></div></div></code></pre><div class="copy"><div aria-live="polite"></div><button title="Copy to clipboard" data-copied="Copied!" data-code="pbs-datastore/├── .chunks/├── vm/├── ct/├── host/└── .lock"><div></div></button></div></figure></div>
+<p>Внутри хранятся резервные копии виртуальных машин, LXC-контейнеров и физических хостов (через PBS Client), а также дедуплицированные чанки данных, индексы и метаданные.</p>
+<h3 id="как-работает-дедупликация">Как работает дедупликация</h3>
+<p>PBS разбивает данные на небольшие блоки (чанки) и сохраняет только новые или изменившиеся фрагменты. Например, первый бэкап виртуальной машины занимает 100 ГБ, на следующий день изменились только 2 ГБ - PBS допишет только новые чанки на 2 ГБ, хотя в списке снимков оба бэкапа будут выглядеть как полные.</p>
+<h3 id="несколько-datastore-на-одном-pbs">Несколько Datastore на одном PBS</h3>
+<p>На одном сервере PBS можно завести несколько Datastore под разные задачи - например, <code>fast-backup</code> на локальном SSD и <code>archive</code> на HDD или NAS. У каждого Datastore свои политики хранения (Prune), проверки целостности (Verify), синхронизация (Sync), права доступа и ограничения скорости.</p>
+<p>Главное правило эксплуатации - <strong>не менять и не удалять файлы внутри каталога Datastore вручную</strong>. Удаление старых снимков делается только через Prune, для регулярной проверки блоков используется Verify, а оптимальной файловой системой для локального пула остается ZFS (или надежный ext4/xfs).</p>
+<p>В видео я создаю два datastore:</p>
+<ul>
+<li><code>lenovo</code> - для быстрых ежедневных копий;</li>
+<li><code>truenas</code> - для долгосрочного хранения на NAS TrueNAS.</li>
+</ul>
+<h2 id="системные-требования">Системные требования</h2>
+<p>Перед началом установки Proxmox Backup Server 4.2 нужно подготовить отдельный сервер или виртуальную машину.</p>
+<p>Сейчас в зарубежном сегменте YouTube популярно ставить PBS в LXC-контейнер. Мне этот подход не нравится: такая установка требует привилегированного контейнера и добавляет возни с пробросом дисков. В то же время обычная виртуальная машина (если нет отдельного мини-ПК) заметных накладных расходов в homelab не дает - сам PBS довольно нетребователен к ресурсам.</p>
+<h3 id="минимальные-требования">Минимальные требования</h3>
+<ul>
+<li>64-битный процессор (x86-64 / AMD64; аппаратная виртуализация не требуется)</li>
+<li>2 ядра CPU</li>
+<li>2 ГБ оперативной памяти</li>
+<li>8 ГБ дискового пространства для системы</li>
+<li>Отдельный диск или раздел для хранения резервных копий</li>
+<li>Сетевое подключение со скоростью от 1 Гбит/с</li>
+</ul>
+<h3 id="рекомендуемые-требования">Рекомендуемые требования</h3>
+<ul>
+<li>4 и более ядер CPU</li>
+<li>8-16 ГБ оперативной памяти (в продакшене обычно закладывают от 4 ГБ на ОС и минимум по 1 ГБ на каждый ТБ хранилища)</li>
+<li>SSD для системного раздела</li>
+<li>Отдельный SSD или HDD-массив для хранения резервных копий (желательно ZFS)</li>
+<li>Сеть 2.5 Гбит/с или выше при большом объеме виртуальных машин</li>
+</ul>
+<p>Найти новое железо, которое вписывается только в минимальные требования, в 2026 году уже сложно. Но для дома этих ресурсов хватает с запасом: основная нагрузка на CPU и диск ложится только в те короткие окна, когда идут сами бэкапы и проверка чанков, то есть обычно раз в сутки.</p>
+<h3 id="тестовый-стенд">Тестовый стенд</h3>
+<p>В рамках этой статьи и видео Proxmox Backup Server 4.2 установлен на Lenovo ThinkCentre M720q со следующими параметрами:</p>
+<table>
+<thead>
+<tr>
+<th>Параметр</th>
+<th>Значение</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>CPU</td>
+<td>Intel Core i5-8400T</td>
+</tr>
+<tr>
+<td>RAM</td>
+<td>16 ГБ</td>
+</tr>
+<tr>
+<td>Системный диск</td>
+<td>256 ГБ NVMe</td>
+</tr>
+<tr>
+<td>Диск для бэкапов</td>
+<td>512 ГБ SSD</td>
+</tr>
+<tr>
+<td>Сеть</td>
+<td>1 Гбит/с</td>
+</tr>
+</tbody>
+</table>
+<p>Такой конфигурации для домашней лаборатории более чем достаточно.</p>
+<div class="phl-callout" data-callout="note">
+<div class="phl-callout-title"><span class="phl-callout-icon" aria-hidden="true"></span><span class="phl-callout-title-text">Заметка</span></div>
+<div class="phl-callout-content">
+<p>Рекомендуется использовать отдельный диск или пул ZFS для хранения резервных копий. Это защитит бэкапы при сбое системного диска и позволит эффективно работать встроенной дедупликации.</p>
+</div>
+</div>
+<h2 id="установка-proxmox-backup-server">Установка Proxmox Backup Server</h2>
+<p>Установка PBS каких-то затруднений вызвать не должна, установочный интерфейс идентичен PVE.</p>
+<p><img alt="Экран установщика Proxmox Backup Server 4.2" loading="lazy" decoding="async" width="1691" height="946" src="/_astro/0.BSNR-NeB_TLrTi.webp"></p>
+<p>Вы соглашаетесь с лицензионным соглашением.</p>
+<p><img alt="Лицензионное соглашение при установке Proxmox Backup Server" loading="lazy" decoding="async" width="1731" height="959" src="/_astro/1.G2mJfY6h_7a1da.webp"></p>
+<p>Выбираете диск или массив, куда будет установлена операционная система, а также файловую систему.</p>
+<p><img alt="Выбор диска и файловой системы при установке Proxmox Backup Server" loading="lazy" decoding="async" width="1706" height="950" src="/_astro/2.D2Mw8QDX_29p7fe.webp"></p>
+<p>Задаем пароль пользователя <code>root</code>, а также указываем адрес почты, куда система будет присылать уведомления. Обратите внимание, что просто указать почту недостаточно - позже нужно будет прописать настройки SMTP вашего почтового провайдера.</p>
+<p><img alt="Задание пароля root и адреса электронной почты при установке PBS" loading="lazy" decoding="async" width="1689" height="944" src="/_astro/4.Di72CKcr_NQd8k.webp"></p>
+<p>Далее выбираете основной сетевой интерфейс (если их больше одного), имя хоста (я позже всегда ставлю нормальный <a href="https://prohomelab.com/posts/ssl-termination-in-proxmox/">SSL-сертификат от Let's Encrypt</a>) и сетевые настройки для хоста и шлюза.</p>
+<p><img alt="Настройка сетевого интерфейса при установке Proxmox Backup Server" loading="lazy" decoding="async" width="1689" height="940" src="/_astro/5.vh_TybHt_1zsBby.webp"></p>
+<h2 id="первоначальная-настройка">Первоначальная настройка</h2>
+<p>Нас встречает интерфейс, очень похожий на PVE, что логично - унификация здесь сильно упрощает жизнь.
+Первым делом идем в раздел <strong>Administration > Repositories</strong>,</p>
+<p><img alt="Раздел Administration - Repositories в веб-интерфейсе PBS" loading="lazy" decoding="async" width="2027" height="780" src="/_astro/6.BGOjxCR7_J166J.webp"></p>
+<p>подключаем бесплатный репозиторий <code>no-subscription</code> и отключаем платные репозитории.</p>
+<p><img alt="Подключение бесплатного репозитория и отключение платного в PBS" loading="lazy" decoding="async" width="1720" height="1025" src="/_astro/7.B0eDZPDQ_Z1AJxtA.webp"></p>
+<p>После этого переходим в соседнее меню <strong>Updates</strong> и обновляем пакетную базу. При необходимости перезагружаем инстанс <strong>PBS</strong>.</p>
+<h2 id="подготовка-дискового-пространства-и-настройка-datastore">Подготовка дискового пространства и настройка Datastore</h2>
+<p>В нашем случае уже есть шара (датасет в TrueNAS), которая раньше использовалась как datastore, и отдельный SSD на 512 ГБ (в <code>lsblk</code> он виден как 476.9 GiB) под ежедневные бэкапы.
+Начнем с подготовки диска. В разделе <strong>Administration > Storage / Disks</strong> видим список подключенных накопителей: система стоит на NVMe, а наш SSD определился как <code>/dev/sda</code>.</p>
+<p><img alt="Список дисков в разделе Storage - Disks, диск /dev/sda" loading="lazy" decoding="async" width="1324" height="524" src="/_astro/8.DVqn6opy_ZxeQps.webp"></p>
+<p>Сначала размечаем его в GPT: выбираем нужный диск и нажимаем <strong>Initialize Disk with GPT</strong>.</p>
+<p>После этого открываем командную строку (<strong>Shell</strong>). Установим утилиты <code>parted</code> и, если планируете монтировать NFS-шару с NAS, клиент <code>nfs-common</code>:</p>
+<div class="expressive-code"><figure class="frame is-terminal"><figcaption class="header"><span class="title"></span><span class="sr-only">Terminal window</span></figcaption><pre data-language="bash"><code><div class="ec-line"><div class="code"><span style="--0:#6F42C1;--1:#B392F0">apt</span><span style="--0:#24292E;--1:#E1E4E8"> </span><span style="--0:#032F62;--1:#9ECBFF">install</span><span style="--0:#24292E;--1:#E1E4E8"> </span><span style="--0:#032F62;--1:#9ECBFF">parted</span><span style="--0:#24292E;--1:#E1E4E8"> </span><span style="--0:#032F62;--1:#9ECBFF">nfs-common</span></div></div></code></pre><div class="copy"><div aria-live="polite"></div><button title="Copy to clipboard" data-copied="Copied!" data-code="apt install parted nfs-common"><div></div></button></div></figure></div>
+<p>Создаем раздел на весь диск:</p>
+<div class="expressive-code"><figure class="frame is-terminal"><figcaption class="header"><span class="title"></span><span class="sr-only">Terminal window</span></figcaption><pre data-language="bash"><code><div class="ec-line"><div class="code"><span style="--0:#6F42C1;--1:#B392F0">parted</span><span style="--0:#24292E;--1:#E1E4E8"> </span><span style="--0:#032F62;--1:#9ECBFF">/dev/sda</span><span style="--0:#24292E;--1:#E1E4E8"> </span><span style="--0:#005CC5;--1:#79B8FF">--</span><span style="--0:#24292E;--1:#E1E4E8"> </span><span style="--0:#032F62;--1:#9ECBFF">mkpart</span><span style="--0:#24292E;--1:#E1E4E8"> </span><span style="--0:#032F62;--1:#9ECBFF">primary</span><span style="--0:#24292E;--1:#E1E4E8"> </span><span style="--0:#032F62;--1:#9ECBFF">ext4</span><span style="--0:#24292E;--1:#E1E4E8"> </span><span style="--0:#032F62;--1:#9ECBFF">0%</span><span style="--0:#24292E;--1:#E1E4E8"> </span><span style="--0:#032F62;--1:#9ECBFF">100%</span></div></div></code></pre><div class="copy"><div aria-live="polite"></div><button title="Copy to clipboard" data-copied="Copied!" data-code="parted /dev/sda -- mkpart primary ext4 0% 100%"><div></div></button></div></figure></div>
+<p>Получится раздел:</p>
+<div class="expressive-code"><figure class="frame"><figcaption class="header"></figcaption><pre data-language="text"><code><div class="ec-line"><div class="code"><span style="--0:#24292e;--1:#e1e4e8">/dev/sda1</span></div></div></code></pre><div class="copy"><div aria-live="polite"></div><button title="Copy to clipboard" data-copied="Copied!" data-code="/dev/sda1"><div></div></button></div></figure></div>
+<p>Форматируем раздел. Для PBS обычно используют:</p>
+<ul>
+<li><code>ext4</code> - просто и надежно;</li>
+<li><code>xfs</code> - хорошо подходит для крупных хранилищ;</li>
+<li><code>zfs</code> - если нужен RAID, сжатие и <a href="https://prohomelab.com/posts/fedora-server-sanoid-zfs-snapshots/">снапшоты</a>.</li>
+</ul>
+<p>Самый простой вариант:</p>
+<div class="expressive-code"><figure class="frame is-terminal"><figcaption class="header"><span class="title"></span><span class="sr-only">Terminal window</span></figcaption><pre data-language="bash"><code><div class="ec-line"><div class="code"><span style="--0:#6F42C1;--1:#B392F0">mkfs.ext4</span><span style="--0:#24292E;--1:#E1E4E8"> </span><span style="--0:#032F62;--1:#9ECBFF">/dev/sda1</span></div></div></code></pre><div class="copy"><div aria-live="polite"></div><button title="Copy to clipboard" data-copied="Copied!" data-code="mkfs.ext4 /dev/sda1"><div></div></button></div></figure></div>
+<p><img alt="Форматирование раздела в ext4 командой mkfs.ext4" loading="lazy" decoding="async" width="620" height="618" src="/_astro/12.Ccuo_Ln8_Z20afLB.webp"></p>
+<p>Записываем получившийся UUID - он понадобится для монтирования локального datastore. Посмотреть его в любой момент можно командой:</p>
+<div class="expressive-code"><figure class="frame is-terminal"><figcaption class="header"><span class="title"></span><span class="sr-only">Terminal window</span></figcaption><pre data-language="bash"><code><div class="ec-line"><div class="code"><span style="--0:#6F42C1;--1:#B392F0">blkid</span><span style="--0:#24292E;--1:#E1E4E8"> </span><span style="--0:#032F62;--1:#9ECBFF">/dev/sda1</span></div></div></code></pre><div class="copy"><div aria-live="polite"></div><button title="Copy to clipboard" data-copied="Copied!" data-code="blkid /dev/sda1"><div></div></button></div></figure></div>
+<p>Создаем две точки монтирования: <code>/mnt/lenovo</code> под ежедневные бэкапы и <code>/mnt/truenas</code> под долгосрочное хранилище на NAS:</p>
+<div class="expressive-code"><figure class="frame is-terminal"><figcaption class="header"><span class="title"></span><span class="sr-only">Terminal window</span></figcaption><pre data-language="bash"><code><div class="ec-line"><div class="code"><span style="--0:#6F42C1;--1:#B392F0">mkdir</span><span style="--0:#24292E;--1:#E1E4E8"> </span><span style="--0:#005CC5;--1:#79B8FF">-p</span><span style="--0:#24292E;--1:#E1E4E8"> </span><span style="--0:#032F62;--1:#9ECBFF">/mnt/lenovo</span><span style="--0:#24292E;--1:#E1E4E8"> </span><span style="--0:#032F62;--1:#9ECBFF">/mnt/truenas</span></div></div></code></pre><div class="copy"><div aria-live="polite"></div><button title="Copy to clipboard" data-copied="Copied!" data-code="mkdir -p /mnt/lenovo /mnt/truenas"><div></div></button></div></figure></div>
+<p><img alt="Создание директорий lenovo и truenas для точек монтирования" loading="lazy" decoding="async" width="1411" height="713" src="/_astro/14.cSYyuhj__ZEMF7E.webp"></p>
+<p>Теперь открываем файл <code>/etc/fstab</code>:</p>
+<div class="expressive-code"><figure class="frame is-terminal"><figcaption class="header"><span class="title"></span><span class="sr-only">Terminal window</span></figcaption><pre data-language="bash"><code><div class="ec-line"><div class="code"><span style="--0:#6F42C1;--1:#B392F0">nano</span><span style="--0:#24292E;--1:#E1E4E8"> </span><span style="--0:#032F62;--1:#9ECBFF">/etc/fstab</span></div></div></code></pre><div class="copy"><div aria-live="polite"></div><button title="Copy to clipboard" data-copied="Copied!" data-code="nano /etc/fstab"><div></div></button></div></figure></div>
+<p><img alt="Редактирование файла /etc/fstab в редакторе nano" loading="lazy" decoding="async" width="1044" height="422" src="/_astro/15.8XzZNYQ0_ZPU4jN.webp"></p>
+<p>Добавляем строки монтирования локального SSD и NFS-шары (подставьте свой UUID и IP вашего NAS):</p>
+<div class="expressive-code"><figure class="frame"><figcaption class="header"></figcaption><pre data-language="text"><code><div class="ec-line"><div class="code"><span style="--0:#24292e;--1:#e1e4e8">UUID=&#x3C;ваш-UUID-раздела-sda1> /mnt/lenovo ext4 defaults 0 2</span></div></div><div class="ec-line"><div class="code"><span style="--0:#24292e;--1:#e1e4e8">&#x3C;IP-вашего-NAS>:/mnt/tank/pbs /mnt/truenas nfs defaults,_netdev,nofail 0 0</span></div></div></code></pre><div class="copy"><div aria-live="polite"></div><button title="Copy to clipboard" data-copied="Copied!" data-code="UUID=<ваш-UUID-раздела-sda1> /mnt/lenovo ext4 defaults 0 2<IP-вашего-NAS>:/mnt/tank/pbs /mnt/truenas nfs defaults,_netdev,nofail 0 0"><div></div></button></div></figure></div>
+<p>Сохраняем изменения (<code>Ctrl+S</code> или <code>Ctrl+O</code> в зависимости от настроек, выход - <code>Ctrl+X</code>) и применяем монтирование:</p>
+<div class="expressive-code"><figure class="frame is-terminal"><figcaption class="header"><span class="title"></span><span class="sr-only">Terminal window</span></figcaption><pre data-language="bash"><code><div class="ec-line"><div class="code"><span style="--0:#6F42C1;--1:#B392F0">mount</span><span style="--0:#24292E;--1:#E1E4E8"> </span><span style="--0:#005CC5;--1:#79B8FF">-a</span></div></div></code></pre><div class="copy"><div aria-live="polite"></div><button title="Copy to clipboard" data-copied="Copied!" data-code="mount -a"><div></div></button></div></figure></div>
+<p>Если ошибок в синтаксисе нет, система попросит обновить конфигурацию systemd после правки <code>fstab</code>:</p>
+<div class="expressive-code"><figure class="frame is-terminal"><figcaption class="header"><span class="title"></span><span class="sr-only">Terminal window</span></figcaption><pre data-language="bash"><code><div class="ec-line"><div class="code"><span style="--0:#6F42C1;--1:#B392F0">systemctl</span><span style="--0:#24292E;--1:#E1E4E8"> </span><span style="--0:#032F62;--1:#9ECBFF">daemon-reload</span></div></div></code></pre><div class="copy"><div aria-live="polite"></div><button title="Copy to clipboard" data-copied="Copied!" data-code="systemctl daemon-reload"><div></div></button></div></figure></div>
+<p><img alt="Перезапуск демона командой systemctl daemon-reload" loading="lazy" decoding="async" width="715" height="182" src="/_astro/16.C2zrgQ_c_Z23kucC.webp"></p>
+<p>Перед созданием datastore проверьте, что примонтировались оба пути:</p>
+<div class="expressive-code"><figure class="frame is-terminal"><figcaption class="header"><span class="title"></span><span class="sr-only">Terminal window</span></figcaption><pre data-language="bash"><code><div class="ec-line"><div class="code"><span style="--0:#6F42C1;--1:#B392F0">findmnt</span><span style="--0:#24292E;--1:#E1E4E8"> </span><span style="--0:#032F62;--1:#9ECBFF">/mnt/lenovo</span><span style="--0:#24292E;--1:#E1E4E8"> </span><span style="--0:#032F62;--1:#9ECBFF">/mnt/truenas</span></div></div></code></pre><div class="copy"><div aria-live="polite"></div><button title="Copy to clipboard" data-copied="Copied!" data-code="findmnt /mnt/lenovo /mnt/truenas"><div></div></button></div></figure></div>
+<div class="phl-callout" data-callout="warning">
+<div class="phl-callout-title"><span class="phl-callout-icon" aria-hidden="true"></span><span class="phl-callout-title-text">Внимание</span></div>
+<div class="phl-callout-content">
+<p>Обратите внимание на два важных нюанса из примера и скриншота выше:</p>
+<ul>
+<li><strong>Не добавляйте <code>noatime</code> для datastore PBS.</strong> Во время Garbage Collection PBS в первой фазе помечает используемые чанки через обновление <code>atime</code>, а во второй удаляет устаревшие (см. <a href="https://pbs.proxmox.com/docs/maintenance.html">документацию GC</a>). С отключенным <code>atime</code> сборка мусора может ошибочно удалить рабочие чанки. На локальном диске оставляйте стандартный <code>relatime</code> (входит в <code>defaults</code>), а на NFS убедитесь, что сервер и опции монтирования не блокируют обновление времени доступа.</li>
+<li><strong>Опция <code>nofail</code> для NFS.</strong> Она позволяет серверу загрузиться, если NAS недоступен, но тогда <code>/mnt/truenas</code> останется пустым локальным каталогом. Перед созданием datastore обязательно проверяйте <code>findmnt</code>, чтобы бэкапы не начали писаться на системный диск вместо NAS.</li>
+</ul>
+</div>
+</div>
+<h2 id="создание-datastore">Создание datastore</h2>
+<p>После того как мы примонтировали раздел и сетевую шару, приступаем к созданию datastore. У нас их будет два:</p>
+<ul>
+<li><code>lenovo</code> - локальный, для ежедневных бэкапов;</li>
+<li><code>truenas</code> - удаленный, на NFS-шаре в TrueNAS для долгосрочного хранения.</li>
+</ul>
+<p>Переходим в раздел <strong>Datastore > Add Datastore</strong>.</p>
+<p>Задаем имя, выбираем тип (<code>Local</code>) и прописываем абсолютный путь в файловой системе. Настройки <strong>GC Schedule</strong> и <strong>Prune Schedule</strong> на этом шаге можно оставить как есть - мы настроим их позже.</p>
+<p>Так как <code>truenas</code> - уже существующий datastore с данными, я ставлю галочку <code>Advanced</code> и включаю <strong>«Reuse existing datastore»</strong>, чтобы PBS подключил готовую папку с бэкапами, а не пытался создать ее заново.</p>
+<p><img alt="Окно Add Datastore с опцией Reuse existing datastore для truenas" loading="lazy" decoding="async" width="1030" height="663" src="/_astro/17.CfX97ifX_Z2gsFqY.webp"></p>
+<p>Повторяем то же самое для нового datastore <code>lenovo</code> по пути <code>/mnt/lenovo</code> - здесь галочка <code>Reuse existing datastore</code> не нужна.</p>
+<p><img alt="Окно Add Datastore для нового datastore lenovo" loading="lazy" decoding="async" width="885" height="574" src="/_astro/18.B83f0JE6_1qCl2E.webp"></p>
+<p>После добавления оба datastore появятся в левой панели с данными о занятом объеме и сводкой задач.</p>
+<p><img alt="Список созданных datastore в панели PBS" loading="lazy" decoding="async" width="2381" height="1030" src="/_astro/19.BxPowsyE_Z2udnjB.webp"></p>
+<h2 id="подключение-созданных-datastore-к-proxmox-virtual-environment">Подключение созданных datastore к Proxmox Virtual Environment</h2>
+<p>В Proxmox VE нельзя подключить datastore напрямую как обычный диск - вы подключаете <strong>PBS-сервер</strong>, а нужный datastore выбирается в параметрах хранилища.</p>
+<h3 id="убедитесь-что-datastore-создан-в-pbs">Убедитесь, что datastore создан в PBS</h3>
+<p>На стороне PBS оба datastore у нас уже добавлены и доступны.</p>
+<h3 id="добавление-pbs-в-proxmox-ve">Добавление PBS в Proxmox VE</h3>
+<p>В веб-интерфейсе PVE переходим: <strong>Datacenter > Storage > Add > Proxmox Backup Server</strong>.</p>
+<p><img alt="Добавление хранилища Proxmox Backup Server в веб-интерфейсе PVE" loading="lazy" decoding="async" width="772" height="526" src="/_astro/23.DuS2HSZ5_ZBa1kE.webp"></p>
+<h3 id="заполнение-параметров">Заполнение параметров</h3>
+<h4 id="server">Server</h4>
+<p>IP или DNS-имя PBS:</p>
+<div class="expressive-code"><figure class="frame"><figcaption class="header"></figcaption><pre data-language="text"><code><div class="ec-line"><div class="code"><span style="--0:#24292e;--1:#e1e4e8">192.168.1.10</span></div></div></code></pre><div class="copy"><div aria-live="polite"></div><button title="Copy to clipboard" data-copied="Copied!" data-code="192.168.1.10"><div></div></button></div></figure></div>
+<hr>
+<h4 id="datastore">Datastore</h4>
+<p>Это не путь в файловой системе, а имя datastore из PBS:</p>
+<div class="expressive-code"><figure class="frame"><figcaption class="header"></figcaption><pre data-language="text"><code><div class="ec-line"><div class="code"><span style="--0:#24292e;--1:#e1e4e8">truenas</span></div></div></code></pre><div class="copy"><div aria-live="polite"></div><button title="Copy to clipboard" data-copied="Copied!" data-code="truenas"><div></div></button></div></figure></div>
+<hr>
+<h4 id="username">Username</h4>
+<p>Рекомендуется завести отдельного пользователя или API-токен с правами только на бэкап, но для теста подойдет и <code>root@pam</code>:</p>
+<div class="expressive-code"><figure class="frame"><figcaption class="header"></figcaption><pre data-language="text"><code><div class="ec-line"><div class="code"><span style="--0:#24292e;--1:#e1e4e8">root@pam</span></div></div></code></pre><div class="copy"><div aria-live="polite"></div><button title="Copy to clipboard" data-copied="Copied!" data-code="root@pam"><div></div></button></div></figure></div>
+<p>или:</p>
+<div class="expressive-code"><figure class="frame"><figcaption class="header"></figcaption><pre data-language="text"><code><div class="ec-line"><div class="code"><span style="--0:#24292e;--1:#e1e4e8">backup@pbs</span></div></div></code></pre><div class="copy"><div aria-live="polite"></div><button title="Copy to clipboard" data-copied="Copied!" data-code="backup@pbs"><div></div></button></div></figure></div>
+<p>где <code>backup</code> - имя пользователя, созданного в PBS.</p>
+<hr>
+<h4 id="password">Password</h4>
+<p>Пароль выбранного пользователя PBS.</p>
+<hr>
+<h4 id="fingerprint">Fingerprint</h4>
+<p>Его берем в веб-интерфейсе PBS через <strong>Dashboard > Show Fingerprint</strong> и вставляем в форму подключения в PVE.</p>
+<p><img alt="Заполненная форма добавления Proxmox Backup Server в PVE (Server, Username, Datastore, Fingerprint)" loading="lazy" decoding="async" width="1010" height="530" src="/_astro/24.BM9VDJcg_Z1qnU52.webp"></p>
+<h3 id="результат-подключения">Результат подключения</h3>
+<p>После добавления в PVE появится новое хранилище:</p>
+<p><img alt="Подключенное хранилище PBS в списке storage PVE" loading="lazy" decoding="async" width="301" height="613" src="/_astro/25.DQT7dP7i_KHhag.webp"></p>
+<p>Теперь его можно выбирать при создании бэкапов VM и LXC-контейнеров.</p>
+<hr>
+<h2 id="принцип-работы-pve-в-связке-с-pbs">Принцип работы PVE в связке с PBS</h2>
+<ul>
+<li>PBS хранит данные и дедуплицирует их;</li>
+<li>PVE отправляет бэкапы по сети;</li>
+<li>Datastore внутри PBS управляет сроком хранения и проверкой целостности.</li>
+</ul>
+<p>Настроим расписание резервного копирования в PVE (по умолчанию PVE складывает <code>vzdump</code>-бэкапы в свое локальное directory-хранилище <code>local</code>, а <code>local-lvm</code> для хранения архивов не подходит).</p>
+<p>В PVE открываем <strong>Datacenter > Backup</strong>,</p>
+<p><img alt="Настройка задания резервного копирования (Backup Job) в PVE" loading="lazy" decoding="async" width="1111" height="717" src="/_astro/26.CKFy0MKw_6xca8.webp"></p>
+<p>задаем расписание, список VM/CT и целевое хранилище. Теперь каждые сутки в 00:00 PVE будет снимать копии выбранных машин и отправлять их в наш ежедневный datastore <code>lenovo</code> в PBS.</p>
+<h2 id="настройка-работы-с-бэкапами-в-pbs">Настройка работы с бэкапами в PBS</h2>
+<p>Переходим на вкладку управления datastore в веб-интерфейсе PBS:</p>
+<p><img alt="Раздел Datastore в панели управления PBS" loading="lazy" decoding="async" width="2132" height="610" src="/_astro/27.Ck6RodmI_23Pq0b.webp"></p>
+<h3 id="настройка-prune-job-garbage-collection-и-verification-job-в-proxmox-backup-server">Настройка Prune Job, Garbage Collection и Verification Job в Proxmox Backup Server</h3>
+<h4 id="prune-job-политика-хранения">Prune Job (политика хранения)</h4>
+<p>Prune Job удаляет старые snapshot-ы согласно заданной политике хранения. Важно понимать, что prune удаляет только индексные ссылки на снимки, а физические блоки на диске остаются нетронутыми до запуска Garbage Collection.</p>
+<h5 id="настройка-prune-job">Настройка Prune Job</h5>
+<p>Расписание в Proxmox Backup Server задается не в формате cron, а в синтаксисе <a href="https://pbs.proxmox.com/docs/calendarevents.html">Calendar Events</a> (как в systemd). Например, для ежедневного запуска в 02:00 указываем:</p>
+<div class="expressive-code"><figure class="frame"><figcaption class="header"></figcaption><pre data-language="text"><code><div class="ec-line"><div class="code"><span style="--0:#24292e;--1:#e1e4e8">02:00</span></div></div></code></pre><div class="copy"><div aria-live="polite"></div><button title="Copy to clipboard" data-copied="Copied!" data-code="02:00"><div></div></button></div></figure></div>
+<p><em>(Обратите внимание: встроенный пресет <code>daily</code> означает полночь <code>00:00</code>, а на скриншотах ниже для примера выставлено время <code>04:00</code>.)</em></p>
+<h5 id="политика-хранения-keep-options">Политика хранения (keep options)</h5>
+<p>Пример сбалансированной политики:</p>
+<ul>
+<li><code>keep-daily</code>: 7 (7 последних дней)</li>
+<li><code>keep-weekly</code>: 4 (4 последние недели)</li>
+<li><code>keep-monthly</code>: 6 (6 последних месяцев)</li>
+</ul>
+<div class="phl-callout" data-callout="warning">
+<div class="phl-callout-title"><span class="phl-callout-icon" aria-hidden="true"></span><span class="phl-callout-title-text">Внимание</span></div>
+<div class="phl-callout-content">
+<p>Prune не освобождает место на диске сразу: общие чанки продолжают занимать место, пока не отработает Garbage Collection.</p>
+</div>
+</div>
+<p><img alt="Настройка Prune Job: политика хранения (keep-daily, keep-weekly, keep-monthly)" loading="lazy" decoding="async" width="1054" height="580" src="/_astro/28.DTuAhwRv_2nqwB4.webp"></p>
+<p><img alt="Настройка расписания Prune Job на 04" loading="lazy" decoding="async" width="1246" height="718" src="/_astro/29.eubf_ZQs_9N3Si.webp"></p>
+<hr>
+<h4 id="garbage-collection-очистка-данных">Garbage Collection (очистка данных)</h4>
+<p>Garbage Collection физически удаляет неиспользуемые чанки, на которые больше не ссылается ни один snapshot после работы Prune.</p>
+<h5 id="настройка-garbage-collection">Настройка Garbage Collection</h5>
+<p>У каждого datastore одно расписание GC (поэтому кнопки <code>Add</code> здесь нет): открываем <strong>Datastores → Prune &#x26; GC Jobs → Garbage Collect Jobs → Edit</strong> (либо вкладку <strong>Prune &#x26; GC</strong> внутри нужного datastore).</p>
+<p>Рекомендуемое расписание для ночной очистки по воскресеньям в 03:00 в формате Calendar Events:</p>
+<div class="expressive-code"><figure class="frame"><figcaption class="header"></figcaption><pre data-language="text"><code><div class="ec-line"><div class="code"><span style="--0:#24292e;--1:#e1e4e8">sun 03:00</span></div></div></code></pre><div class="copy"><div aria-live="polite"></div><button title="Copy to clipboard" data-copied="Copied!" data-code="sun 03:00"><div></div></button></div></figure></div>
+<p><em>(Пресет <code>weekly</code> запускается в понедельник в 00:00, а точное время удобнее задать явно.)</em></p>
+<div class="phl-callout" data-callout="warning">
+<div class="phl-callout-title"><span class="phl-callout-icon" aria-hidden="true"></span><span class="phl-callout-title-text">Внимание</span></div>
+<div class="phl-callout-content">
+<p>Сборка мусора создает высокую нагрузку на диск и на больших datastore (особенно по NFS) может идти долго, поэтому запускать ее лучше ночью с запасом по времени после Prune.</p>
+</div>
+</div>
+<hr>
+<h4 id="verification-job-проверка-целостности">Verification Job (проверка целостности)</h4>
+<p>Verification Job перепроверяет целостность чанков и выявляет скрытую деградацию (silent corruption), когда диск уже портит блоки, но ОС еще не выдает ошибок.</p>
+<h5 id="настройка-verification-job">Настройка Verification Job</h5>
+<p><strong>Datastores → Verify Jobs → Add</strong> (или вкладка <strong>Verify Jobs</strong> внутри нужного datastore).</p>
+<p>Для homelab обычно достаточно запуска раз в месяц (<code>monthly</code>), для нагруженного стенда или продакшена - раз в неделю (<code>weekly</code>).</p>
+<p><img alt="Добавление Verification Job для проверки целостности datastore" loading="lazy" decoding="async" width="1087" height="631" src="/_astro/30.CcV8nr6q_Z2bYsVz.webp"></p>
+<hr>
+<h3 id="правильный-порядок-выполнения-задач">Правильный порядок выполнения задач</h3>
+<p>Задачи обслуживания лучше разносить по времени именно в таком порядке:</p>
+<ol>
+<li>Prune Job (удаляет ссылки на старые снимки)</li>
+<li>Garbage Collection (освобождает место от неиспользуемых чанков)</li>
+<li>Verification Job (проверяет целостность оставшихся данных)</li>
+</ol>
+<p>Если запускать только Prune без GC, свободное место не вернется; если гонять GC слишком часто, вырастет нагрузка на SSD; если совсем отключить Verify, можно поздно узнать о битых блоках.</p>
+<h2 id="настройка-синхронизации-между-datastore">Настройка синхронизации между datastore</h2>
+<p>Задачи синхронизации (Sync Jobs) умеют не только забирать бэкапы с удаленного PBS-сервера (<code>Remote</code>), но и отправлять их наружу (режим <strong>Push</strong>, начиная с PBS 3.3), а также копировать данные <strong>локально между двумя datastore на одном сервере PBS</strong>. Полный список параметров описан в <a href="https://pbs.proxmox.com/docs/config/sync/man5.html">документации Sync Jobs</a>.</p>
+<p>Конфигурация sync-задач хранится в файле:</p>
+<div class="expressive-code"><figure class="frame"><figcaption class="header"></figcaption><pre data-language="text"><code><div class="ec-line"><div class="code"><span style="--0:#24292e;--1:#e1e4e8">/etc/proxmox-backup/sync.cfg</span></div></div></code></pre><div class="copy"><div aria-live="polite"></div><button title="Copy to clipboard" data-copied="Copied!" data-code="/etc/proxmox-backup/sync.cfg"><div></div></button></div></figure></div>
+<p>Управлять ими можно через веб-интерфейс на вкладке <strong>Sync Jobs</strong> или через CLI командой <code>proxmox-backup-manager sync-job</code>.</p>
+<p><img alt="Вкладка Sync Jobs в разделе Datastores PBS" loading="lazy" decoding="async" width="1084" height="449" src="/_astro/31.7Bg-hZbW_2Nk5z.webp"></p>
+<p>В нашем сценарии нужно переносить ежедневные копии с быстрого локального <code>lenovo</code> на долгосрочный <code>truenas</code> (в режиме <strong>Pull Direction</strong> внутри одного сервера PBS). В форме <strong>Add: Sync Job - Pull Direction</strong> важно не перепутать направление:</p>
+<ul>
+<li><strong>Location:</strong> <code>Local</code> (синхронизация в пределах этого же PBS)</li>
+<li><strong>Source Datastore:</strong> <code>lenovo</code> (откуда забираем копии)</li>
+<li><strong>Local Datastore:</strong> <code>truenas</code> (куда складываем долгосрочные копии)</li>
+<li><strong>Sync Schedule:</strong> например, <code>sat 18:15</code> (раз в неделю по субботам)</li>
+</ul>
+<div class="phl-callout" data-callout="warning">
+<div class="phl-callout-title"><span class="phl-callout-icon" aria-hidden="true"></span><span class="phl-callout-title-text">Внимание</span></div>
+<div class="phl-callout-content">
+<p>В таком сценарии обязательно оставьте опцию <strong>Remove Vanished</strong> выключенной. Если ее включить, то при очередном удалении старых ежедневных снимков на <code>lenovo</code> синхронизация сотрет их и на долгосрочном <code>truenas</code>.</p>
+</div>
+</div>
+<h2 id="выводы">Выводы</h2>
+<p>Настроенная связка <strong>datastore + prune + garbage collection + verification + sync job</strong> закрывает полный цикл жизни бэкапов в Proxmox VE без ручной возни.</p>
+<p>Если у вас в лаборатории не только Proxmox VE или Docker-сервисы живут на отдельном хосте без гипервизора, посмотрите другие инструменты из этой серии: <a href="https://prohomelab.com/posts/duplicati/">Duplicati</a> и <a href="https://prohomelab.com/posts/zerobyte/">Zerobyte</a> для файлов и томов Docker, а <a href="https://prohomelab.com/posts/vinchin-backup-proxmox/">Vinchin Backup &#x26; Recovery</a> - если нужно централизованно бэкапить и мигрировать виртуалки между несколькими гипервизорами.</p><!--phl-feed-end--></div><footer class="phl-article-footer"><p class="phl-article-terms"><a class="phl-term-cat" href="/categories/backup/">Backup</a><a href="/tags/homelab/">#Homelab</a><a href="/tags/proxmox/">#Proxmox</a><a href="/tags/pbs/">#PBS</a><a href="/tags/backup/">#Backup</a></p><p class="phl-license">Лицензия: CC BY 4.0</p><div class="phl-share"><span class="phl-share-label">Поделиться</span><a href="https://t.me/share/url?url=https%3A%2F%2Fprohomelab.com%2Fposts%2Fproxmox-backup-server-4-2-installation-guide%2F&amp;text=Proxmox%20Backup%20Server%204.2.0%20-%20%D1%83%D1%81%D1%82%D0%B0%D0%BD%D0%BE%D0%B2%D0%BA%D0%B0%2C%20%D0%BD%D0%B0%D1%81%D1%82%D1%80%D0%BE%D0%B9%D0%BA%D0%B0%20%D0%B8%20%D1%80%D0%B5%D0%B7%D0%B5%D1%80%D0%B2%D0%BD%D0%BE%D0%B5%20%D0%BA%D0%BE%D0%BF%D0%B8%D1%80%D0%BE%D0%B2%D0%B0%D0%BD%D0%B8%D0%B5%20Proxmox%20VE" target="_blank" rel="noopener noreferrer" aria-label="Telegram" title="Telegram" style="--phl-brand-l:#1991cd;--phl-brand-d:#26a5e4" data-phl-brand><svg xmlns="http://www.w3.org/2000/svg" width="1em" height="1em" viewBox="0 0 24 24" class="phl-icon" aria-hidden="true" focusable="false"><path fill="currentColor" d="M11.944 0A12 12 0 0 0 0 12a12 12 0 0 0 12 12a12 12 0 0 0 12-12A12 12 0 0 0 12 0zm4.962 7.224c.1-.002.321.023.465.14a.5.5 0 0 1 .171.325c.016.093.036.306.02.472c-.18 1.898-.962 6.502-1.36 8.627c-.168.9-.499 1.201-.82 1.23c-.696.065-1.225-.46-1.9-.902c-1.056-.693-1.653-1.124-2.678-1.8c-1.185-.78-.417-1.21.258-1.91c.177-.184 3.247-2.977 3.307-3.23c.007-.032.014-.15-.056-.212s-.174-.041-.249-.024q-.159.037-5.061 3.345q-.72.495-1.302.48c-.428-.008-1.252-.241-1.865-.44c-.752-.245-1.349-.374-1.297-.789q.04-.324.893-.663q5.247-2.286 6.998-3.014c3.332-1.386 4.025-1.627 4.476-1.635"/></svg></a><a href="https://x.com/intent/post?url=https%3A%2F%2Fprohomelab.com%2Fposts%2Fproxmox-backup-server-4-2-installation-guide%2F&amp;text=Proxmox%20Backup%20Server%204.2.0%20-%20%D1%83%D1%81%D1%82%D0%B0%D0%BD%D0%BE%D0%B2%D0%BA%D0%B0%2C%20%D0%BD%D0%B0%D1%81%D1%82%D1%80%D0%BE%D0%B9%D0%BA%D0%B0%20%D0%B8%20%D1%80%D0%B5%D0%B7%D0%B5%D1%80%D0%B2%D0%BD%D0%BE%D0%B5%20%D0%BA%D0%BE%D0%BF%D0%B8%D1%80%D0%BE%D0%B2%D0%B0%D0%BD%D0%B8%D0%B5%20Proxmox%20VE" target="_blank" rel="noopener noreferrer" aria-label="X" title="X" style="--phl-brand-l:#000000" data-phl-brand><svg xmlns="http://www.w3.org/2000/svg" width="1em" height="1em" viewBox="0 0 24 24" class="phl-icon" aria-hidden="true" focusable="false"><path fill="currentColor" d="M14.234 10.162L22.977 0h-2.072l-7.591 8.824L7.251 0H.258l9.168 13.343L.258 24H2.33l8.016-9.318L16.749 24h6.993zm-2.837 3.299l-.929-1.329L3.076 1.56h3.182l5.965 8.532l.929 1.329l7.754 11.09h-3.182z"/></svg></a><a href="https://www.reddit.com/submit?url=https%3A%2F%2Fprohomelab.com%2Fposts%2Fproxmox-backup-server-4-2-installation-guide%2F&amp;title=Proxmox%20Backup%20Server%204.2.0%20-%20%D1%83%D1%81%D1%82%D0%B0%D0%BD%D0%BE%D0%B2%D0%BA%D0%B0%2C%20%D0%BD%D0%B0%D1%81%D1%82%D1%80%D0%BE%D0%B9%D0%BA%D0%B0%20%D0%B8%20%D1%80%D0%B5%D0%B7%D0%B5%D1%80%D0%B2%D0%BD%D0%BE%D0%B5%20%D0%BA%D0%BE%D0%BF%D0%B8%D1%80%D0%BE%D0%B2%D0%B0%D0%BD%D0%B8%D0%B5%20Proxmox%20VE" target="_blank" rel="noopener noreferrer" aria-label="Reddit" title="Reddit" style="--phl-brand-l:#ff4500;--phl-brand-d:#ff4500" data-phl-brand><svg xmlns="http://www.w3.org/2000/svg" width="1em" height="1em" viewBox="0 0 24 24" class="phl-icon" aria-hidden="true" focusable="false"><path fill="currentColor" d="M12 0C5.373 0 0 5.373 0 12c0 3.314 1.343 6.314 3.515 8.485l-2.286 2.286A.72.72 0 0 0 1.738 24H12c6.627 0 12-5.373 12-12S18.627 0 12 0m4.388 3.199a1.999 1.999 0 1 1-1.947 2.46v.002a2.37 2.37 0 0 0-2.032 2.341v.007c1.776.067 3.4.567 4.686 1.363a2.802 2.802 0 1 1 2.908 4.753c-.088 3.256-3.637 5.876-7.997 5.876c-4.361 0-7.905-2.617-7.998-5.87a2.8 2.8 0 0 1 1.189-5.34c.645 0 1.239.218 1.712.585c1.275-.79 2.881-1.291 4.64-1.365v-.01a3.23 3.23 0 0 1 2.88-3.207a2 2 0 0 1 1.959-1.595m-8.085 8.376c-.784 0-1.459.78-1.506 1.797s.64 1.429 1.426 1.429s1.371-.369 1.418-1.385s-.553-1.841-1.338-1.841m7.406 0c-.786 0-1.385.824-1.338 1.841s.634 1.385 1.418 1.385c.785 0 1.473-.413 1.426-1.429c-.046-1.017-.721-1.797-1.506-1.797m-3.703 4.013c-.974 0-1.907.048-2.77.135a.222.222 0 0 0-.183.305a3.2 3.2 0 0 0 2.953 1.964a3.2 3.2 0 0 0 2.953-1.964a.222.222 0 0 0-.184-.305a28 28 0 0 0-2.769-.135"/></svg></a><a href="https://www.linkedin.com/sharing/share-offsite/?url=https%3A%2F%2Fprohomelab.com%2Fposts%2Fproxmox-backup-server-4-2-installation-guide%2F" target="_blank" rel="noopener noreferrer" aria-label="LinkedIn" title="LinkedIn" style="--phl-brand-l:#0a66c2;--phl-brand-d:#0b73da" data-phl-brand><svg xmlns="http://www.w3.org/2000/svg" width="1em" height="1em" viewBox="0 0 24 24" class="phl-icon" aria-hidden="true" focusable="false"><path fill="currentColor" d="M20.447 20.452h-3.554v-5.569c0-1.328-.027-3.037-1.852-3.037c-1.853 0-2.136 1.445-2.136 2.939v5.667H9.351V9h3.414v1.561h.046c.477-.9 1.637-1.85 3.37-1.85c3.601 0 4.267 2.37 4.267 5.455v6.286zM5.337 7.433a2.06 2.06 0 0 1-2.063-2.065a2.064 2.064 0 1 1 2.063 2.065m1.782 13.019H3.555V9h3.564zM22.225 0H1.771C.792 0 0 .774 0 1.729v20.542C0 23.227.792 24 1.771 24h20.451C23.2 24 24 23.227 24 22.271V1.729C24 .774 23.2 0 22.222 0z"/></svg></a><a href="mailto:?subject=Proxmox%20Backup%20Server%204.2.0%20-%20%D1%83%D1%81%D1%82%D0%B0%D0%BD%D0%BE%D0%B2%D0%BA%D0%B0%2C%20%D0%BD%D0%B0%D1%81%D1%82%D1%80%D0%BE%D0%B9%D0%BA%D0%B0%20%D0%B8%20%D1%80%D0%B5%D0%B7%D0%B5%D1%80%D0%B2%D0%BD%D0%BE%D0%B5%20%D0%BA%D0%BE%D0%BF%D0%B8%D1%80%D0%BE%D0%B2%D0%B0%D0%BD%D0%B8%D0%B5%20Proxmox%20VE&amp;body=https%3A%2F%2Fprohomelab.com%2Fposts%2Fproxmox-backup-server-4-2-installation-guide%2F" rel="noopener noreferrer" aria-label="Email" title="Email"><svg xmlns="http://www.w3.org/2000/svg" width="1em" height="1em" viewBox="0 0 24 24" class="phl-icon" aria-hidden="true" focusable="false"><g fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2"><path d="m22 7l-8.991 5.727a2 2 0 0 1-2.009 0L2 7"/><rect width="20" height="16" x="2" y="4" rx="2"/></g></svg></a></div><section class="phl-author-box"><h2>Автор</h2><div class="phl-author"><img class="phl-author-image" src="/avatar-stilicho2011.webp" alt="" width="64" height="64" loading="lazy"><div class="phl-author-body"><p class="phl-author-name"><a href="/authors/stilicho2011/">Stilicho2011</a></p><p class="phl-author-bio">Пишу о homelab, self-hosting, автоматизации и open-source решениях</p><p class="phl-author-links"><a href="mailto:pavel@prohomelab.com" rel="me noopener" aria-label="email" title="email"><svg xmlns="http://www.w3.org/2000/svg" width="1em" height="1em" viewBox="0 0 24 24" class="phl-icon" aria-hidden="true" focusable="false"><g fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2"><path d="m22 7l-8.991 5.727a2 2 0 0 1-2.009 0L2 7"/><rect width="20" height="16" x="2" y="4" rx="2"/></g></svg></a><a href="https://github.com/stilicho2011/ubuntu_rep" rel="me noopener" target="_blank" aria-label="github" title="github" style="--phl-brand-l:#181717" data-phl-brand><svg xmlns="http://www.w3.org/2000/svg" width="1em" height="1em" viewBox="0 0 24 24" class="phl-icon" aria-hidden="true" focusable="false"><path fill="currentColor" d="M12 .297c-6.63 0-12 5.373-12 12c0 5.303 3.438 9.8 8.205 11.385c.6.113.82-.258.82-.577c0-.285-.01-1.04-.015-2.04c-3.338.724-4.042-1.61-4.042-1.61C4.422 18.07 3.633 17.7 3.633 17.7c-1.087-.744.084-.729.084-.729c1.205.084 1.838 1.236 1.838 1.236c1.07 1.835 2.809 1.305 3.495.998c.108-.776.417-1.305.76-1.605c-2.665-.3-5.466-1.332-5.466-5.93c0-1.31.465-2.38 1.235-3.22c-.135-.303-.54-1.523.105-3.176c0 0 1.005-.322 3.3 1.23c.96-.267 1.98-.399 3-.405c1.02.006 2.04.138 3 .405c2.28-1.552 3.285-1.23 3.285-1.23c.645 1.653.24 2.873.12 3.176c.765.84 1.23 1.91 1.23 3.22c0 4.61-2.805 5.625-5.475 5.92c.42.36.81 1.096.81 2.22c0 1.606-.015 2.896-.015 3.286c0 .315.21.69.825.57C20.565 22.092 24 17.592 24 12.297c0-6.627-5.373-12-12-12"/></svg></a><a href="https://t.me/stilicho2011_videos" rel="me noopener" target="_blank" aria-label="telegram" title="telegram" style="--phl-brand-l:#1991cd;--phl-brand-d:#26a5e4" data-phl-brand><svg xmlns="http://www.w3.org/2000/svg" width="1em" height="1em" viewBox="0 0 24 24" class="phl-icon" aria-hidden="true" focusable="false"><path fill="currentColor" d="M11.944 0A12 12 0 0 0 0 12a12 12 0 0 0 12 12a12 12 0 0 0 12-12A12 12 0 0 0 12 0zm4.962 7.224c.1-.002.321.023.465.14a.5.5 0 0 1 .171.325c.016.093.036.306.02.472c-.18 1.898-.962 6.502-1.36 8.627c-.168.9-.499 1.201-.82 1.23c-.696.065-1.225-.46-1.9-.902c-1.056-.693-1.653-1.124-2.678-1.8c-1.185-.78-.417-1.21.258-1.91c.177-.184 3.247-2.977 3.307-3.23c.007-.032.014-.15-.056-.212s-.174-.041-.249-.024q-.159.037-5.061 3.345q-.72.495-1.302.48c-.428-.008-1.252-.241-1.865-.44c-.752-.245-1.349-.374-1.297-.789q.04-.324.893-.663q5.247-2.286 6.998-3.014c3.332-1.386 4.025-1.627 4.476-1.635"/></svg></a><a href="https://www.youtube.com/@prohomelab" rel="me noopener" target="_blank" aria-label="youtube" title="youtube" style="--phl-brand-l:#ff0000;--phl-brand-d:#ff0000" data-phl-brand><svg xmlns="http://www.w3.org/2000/svg" width="1em" height="1em" viewBox="0 0 24 24" class="phl-icon" aria-hidden="true" focusable="false"><path fill="currentColor" d="M23.498 6.186a3.02 3.02 0 0 0-2.122-2.136C19.505 3.545 12 3.545 12 3.545s-7.505 0-9.377.505A3.02 3.02 0 0 0 .502 6.186C0 8.07 0 12 0 12s0 3.93.502 5.814a3.02 3.02 0 0 0 2.122 2.136c1.871.505 9.376.505 9.376.505s7.505 0 9.377-.505a3.02 3.02 0 0 0 2.122-2.136C24 15.93 24 12 24 12s0-3.93-.502-5.814M9.545 15.568V8.432L15.818 12z"/></svg></a><a href="https://boosty.to/stilicho2011" rel="me noopener" target="_blank" aria-label="boosty" title="boosty" style="--phl-brand-l:#f05822;--phl-brand-d:#f15f2c" data-phl-brand><svg xmlns="http://www.w3.org/2000/svg" width="1em" height="1em" viewBox="0 0 24 24" class="phl-icon" aria-hidden="true" focusable="false"><path fill="currentColor" d="M2.661 14.337L6.801 0h6.362L11.88 4.444l-.038.077l-3.378 11.733h3.15q-1.982 4.934-3.086 7.733c-5.816-.063-7.442-4.228-6.02-9.155M8.554 24l7.67-11.035h-3.25l2.83-7.073c4.852.508 7.137 4.33 5.791 8.952C20.16 19.81 14.344 24 8.68 24h-.127z"/></svg></a></p></div></div></section></footer><nav class="phl-prevnext" aria-label="Предыдущая / Следующая"><a class="phl-prevnext-prev" href="/posts/zerobyte/" rel="prev"><span class="phl-prevnext-label">Предыдущая</span><span class="phl-prevnext-title">Zerobyte - автоматизация резервного копирования для self-hosted инфраструктуры</span></a><a class="phl-prevnext-next" href="/posts/vinchin-backup-proxmox/" rel="next"><span class="phl-prevnext-label">Следующая</span><span class="phl-prevnext-title">Vinchin Backup &amp; Recovery V9.0 SP3 - обзор и практика на Proxmox VE</span></a></nav><section class="phl-related"><h2>Похожие статьи</h2><div class="phl-cards"><article class="phl-card"><a class="phl-card-cover" href="/posts/vinchin-backup-proxmox/" tabindex="-1" aria-hidden="true"><img src="/_astro/featured.BVSCczXn_Z1KrNL2.webp" srcset="/_astro/featured.BVSCczXn_1qBOFB.webp 320w, /_astro/featured.BVSCczXn_Zkcdfv.webp 640w" alt sizes="(min-width: 640px) 240px, 100vw" loading="lazy" decoding="async" width="1672" height="941"><span class="phl-card-play"></span></a><div class="phl-card-body"><p class="phl-card-meta"><span class="phl-card-cat">Backup</span><time datetime="2026-10-05T00:00:00.000Z">5 октября 2026 г.</time><span class="phl-card-video">▶ видео</span><span class="phl-views">188 просмотров</span></p><h3 class="phl-card-title"><a href="/posts/vinchin-backup-proxmox/">Vinchin Backup &amp; Recovery V9.0 SP3 - обзор и практика на Proxmox VE</a></h3><p class="phl-card-summary">Разбираю Vinchin Backup &amp; Recovery V9.0 SP3 - платформонезависимое резервное копирование и миграцию для смешанной и импортонезависимой инфраструктуры: архитектуру, установку на голое железо, поддержку Proxmox VE и российских платформ виртуализации (zVirt, РЕД, ROSA, HOSTVM), а также подробное сравнение с Proxmox Backup Server.</p></div></article><article class="phl-card"><a class="phl-card-cover" href="/posts/zerobyte/" tabindex="-1" aria-hidden="true"><img src="/_astro/featured.Bi9ICYOF_V7te4.webp" srcset="/_astro/featured.Bi9ICYOF_Z1oWqKb.webp 320w, /_astro/featured.Bi9ICYOF_2m9xKU.webp 640w" alt sizes="(min-width: 640px) 240px, 100vw" loading="lazy" decoding="async" width="1536" height="1024"><span class="phl-card-play"></span></a><div class="phl-card-body"><p class="phl-card-meta"><span class="phl-card-cat">Backup</span><time datetime="2026-04-24T00:00:00.000Z">24 апреля 2026 г.</time><span class="phl-card-video">▶ видео</span><span class="phl-views">67 просмотров</span></p><h3 class="phl-card-title"><a href="/posts/zerobyte/">Zerobyte - автоматизация резервного копирования для self-hosted инфраструктуры</a></h3><p class="phl-card-summary">Пошаговое руководство по установке и настройке Zerobyte для автоматизации резервного копирования в self-hosted инфраструктуре и homelab.</p></div></article><article class="phl-card"><a class="phl-card-cover" href="/posts/duplicati/" tabindex="-1" aria-hidden="true"><img src="/_astro/featured.7QzjGUHm_1PEu5X.webp" srcset="/_astro/featured.7QzjGUHm_1oVveo.webp 320w, /_astro/featured.7QzjGUHm_5QlVy.webp 640w" alt sizes="(min-width: 640px) 240px, 100vw" loading="lazy" decoding="async" width="1536" height="1024"><span class="phl-card-play"></span></a><div class="phl-card-body"><p class="phl-card-meta"><span class="phl-card-cat">Backup</span><time datetime="2026-04-17T00:00:00.000Z">17 апреля 2026 г.</time><span class="phl-card-video">▶ видео</span><span class="phl-views">35 просмотров</span></p><h3 class="phl-card-title"><a href="/posts/duplicati/">Duplicati - резервное копирование с шифрованием для домашнего сервера</a></h3><p class="phl-card-summary">Пошаговая инструкция по установке и настройке Duplicati для автоматических зашифрованных бэкапов на домашнем сервере или в облако</p></div></article></div></section></article></div><script type="module" src="/_astro/MermaidLoader.astro_astro_type_script_index_0_lang.D0cD853-.js"></script><script type="module">document.querySelectorAll(`.phl-yt`).forEach(e=>{let t=e.querySelector(`.phl-yt-link`);t?.addEventListener(`click`,n=>{n.preventDefault();let r=e.dataset.ytId,i=e.dataset.ytParams?`&${e.dataset.ytParams}`:``,a=document.createElement(`iframe`);a.src=`https://www.youtube-nocookie.com/embed/${r}?autoplay=1${i}`,a.title=t.getAttribute(`aria-label`)??`YouTube video`,a.allow=`accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share`,a.allowFullscreen=!0,e.replaceChildren(a)})});var e=matchMedia(`(prefers-reduced-motion: reduce)`).matches;document.querySelectorAll(`.phl-carousel`).forEach(t=>{let n=t.querySelector(`.phl-carousel-track`),r=n?[...n.children]:[];if(!n||r.length<2)return;let i=t=>{let i=(t+r.length)%r.length;n.scrollTo({left:r[i].offsetLeft-n.offsetLeft,behavior:e?`auto`:`smooth`})},a=()=>Math.round(n.scrollLeft/n.clientWidth),o=document.createElement(`div`);o.className=`phl-carousel-nav`,o.innerHTML=`<button type="button" class="phl-carousel-prev" aria-label="Previous">‹</button><span class="phl-carousel-dots"></span><button type="button" class="phl-carousel-next" aria-label="Next">›</button>`;let s=o.querySelector(`.phl-carousel-dots`);r.forEach((e,t)=>{let n=document.createElement(`button`);n.type=`button`,n.setAttribute(`aria-label`,`${t+1} / ${r.length}`),n.addEventListener(`click`,()=>i(t)),s.appendChild(n)});let c=()=>[...s.children].forEach((e,t)=>e.toggleAttribute(`aria-current`,t===a()));n.addEventListener(`scroll`,()=>requestAnimationFrame(c),{passive:!0}),o.querySelector(`.phl-carousel-prev`).addEventListener(`click`,()=>i(a()-1)),o.querySelector(`.phl-carousel-next`).addEventListener(`click`,()=>i(a()+1)),t.appendChild(o),c();let l=Number(t.dataset.interval);if(l>0&&!e){let e=!1;t.addEventListener(`mouseenter`,()=>e=!0),t.addEventListener(`mouseleave`,()=>e=!1),t.addEventListener(`focusin`,()=>e=!0),setInterval(()=>!e&&i(a()+1),Math.max(l,1500))}});var t=e=>`phl-tabs:${e}`,n=[...document.querySelectorAll(`.phl-tabs`)],r=(e,i,a=!0)=>{let o=[...e.querySelectorAll(`:scope > .phl-tab`)];if(!o.some(e=>e.dataset.label===i))return;o.forEach(e=>e.hidden=e.dataset.label!==i),e.querySelectorAll(`:scope > .phl-tablist button`).forEach(e=>e.setAttribute(`aria-selected`,String(e.dataset.label===i)));let s=e.dataset.group;if(a&&s){try{localStorage.setItem(t(s),i)}catch{}n.filter(t=>t!==e&&t.dataset.group===s).forEach(e=>r(e,i,!1))}};n.forEach((e,n)=>{let i=[...e.querySelectorAll(`:scope > .phl-tab`)];if(!i.length)return;let a=document.createElement(`div`);a.className=`phl-tablist`,a.setAttribute(`role`,`tablist`),i.forEach((t,o)=>{let s=document.createElement(`button`);s.type=`button`,s.setAttribute(`role`,`tab`),s.id=`phl-tab-${n}-${o}`,s.dataset.label=t.dataset.label,s.innerHTML=t.querySelector(`.phl-tab-label`)?.innerHTML??t.dataset.label??``,t.setAttribute(`role`,`tabpanel`),t.setAttribute(`aria-labelledby`,s.id),s.addEventListener(`click`,()=>r(e,t.dataset.label)),s.addEventListener(`keydown`,e=>{let t=e.key===`ArrowRight`?1:e.key===`ArrowLeft`?-1:0;if(!t)return;let n=a.children[(o+t+i.length)%i.length];n.focus(),n.click()}),a.appendChild(s)}),e.prepend(a),e.classList.add(`phl-tabs-ready`);let o=null;try{o=e.dataset.group?localStorage.getItem(t(e.dataset.group)):null}catch{}r(e,o??e.dataset.default??i[0].dataset.label,!1)}),document.querySelectorAll(`.phl-accordion[data-mode="collapse"]`).forEach(e=>{let t=[...e.querySelectorAll(`:scope > .phl-accordion-item`)];t.forEach(e=>e.addEventListener(`toggle`,()=>e.open&&t.forEach(t=>t!==e&&(t.open=!1))))});var i=document.querySelectorAll(`.phl-prose img:not(.nozoom)`);if(i.length){let e=document.createElement(`dialog`);e.className=`phl-lightbox`,e.innerHTML=`<img alt=""><button type="button" class="phl-lightbox-close" aria-label="Close">×</button>`,document.body.appendChild(e);let t=e.querySelector(`img`);e.addEventListener(`click`,()=>e.close()),i.forEach(n=>{n.closest(`a, .phl-yt, .phl-repo`)||(n.classList.add(`phl-zoomable`),n.addEventListener(`click`,()=>{t.src=n.currentSrc||n.src,t.alt=n.alt,e.showModal()}))})}</script><script type="module" src="/_astro/ChartTypeitClient.astro_astro_type_script_index_0_lang.CjHU9QBU.js"></script><script>(function(){const smartToc = true;
+const tableHint = "Таблицу можно прокрутить вбок";
+const wideBlocks = true;
+const wideCode = false;
+
+  // TOC: collapsed on phones, open from 768 px (decision 0007).
+  // Follows width changes too (rotating a tablet, resizing the window).
+  const toc = document.querySelector('[data-phl-toc]');
+  const wide = matchMedia('(min-width: 768px)');
+  const syncToc = () => toc && toc.toggleAttribute('open', wide.matches);
+  syncToc();
+  wide.addEventListener('change', syncToc);
+
+  // Current section in the TOC.
+  if (toc && smartToc && 'IntersectionObserver' in window) {
+    const links = new Map([...toc.querySelectorAll('[data-phl-toc-link]')].map((a) => [a.dataset.phlTocLink, a]));
+    const heads = [...links.keys()].map((id) => document.getElementById(id)).filter(Boolean);
+    const visible = new Set();
+    const mark = () => {
+      const current = heads.find((h) => visible.has(h.id)) ?? [...heads].reverse().find((h) => h.getBoundingClientRect().top < 120);
+      links.forEach((a, id) => a.toggleAttribute('aria-current', current?.id === id));
+    };
+    const io = new IntersectionObserver(
+      (entries) => {
+        entries.forEach((e) => (e.isIntersecting ? visible.add(e.target.id) : visible.delete(e.target.id)));
+        mark();
+      },
+      { rootMargin: '0px 0px -70% 0px' },
+    );
+    heads.forEach((h) => io.observe(h));
+  }
+
+  // Wide blocks: tables and screenshots (and code, with wideCode) wider than the text column get data-phl-wide.
+  // Measured against the column width itself, not the window, so the result is the same on a
+  // phone and a desktop. The CSS lets them grow only on large screens (styles/layout.css).
+  if (wideBlocks) {
+    const root = document.documentElement;
+    const raw = getComputedStyle(root).getPropertyValue('--phl-content-width').trim();
+    const rem = parseFloat(getComputedStyle(root).fontSize) || 16;
+    const column = raw.endsWith('rem') ? parseFloat(raw) * rem : parseFloat(raw) || 736;
+    // With the info column (from 1680 px) a block next to it must not grow over it:
+    // such blocks get data-phl-wide="beside-info" and stay in the text column.
+    const info = document.querySelector('.phl-article-info');
+    const large = matchMedia('(min-width: 1680px)');
+    const wideEls = new Set();
+    const classify = () => {
+      const bottom = info && large.matches ? info.getBoundingClientRect().bottom + 24 : -Infinity;
+      // Top to bottom: a block that does not grow keeps the ones below in place, a growing one
+      // only pushes them further down, so one pass is stable.
+      [...wideEls].sort((x, y) => (x.compareDocumentPosition(y) & Node.DOCUMENT_POSITION_FOLLOWING ? -1 : 1)).forEach((el) => {
+        const value = el.getBoundingClientRect().top < bottom ? 'beside-info' : '';
+        if (el.getAttribute('data-phl-wide') !== value) el.setAttribute('data-phl-wide', value);
+      });
+    };
+    let queued = false;
+    const queue = () => {
+      if (queued) return;
+      queued = true;
+      // A timer, not requestAnimationFrame: that one never fires in hidden tabs and some previews.
+      setTimeout(() => { queued = false; classify(); }, 50);
+    };
+    const mark = (el) => {
+      if (!el || wideEls.has(el)) return;
+      el.setAttribute('data-phl-wide', 'beside-info');
+      wideEls.add(el);
+      queue();
+    };
+    if (info) {
+      // Image loads, an opened series list, a resized window all move blocks.
+      if ('ResizeObserver' in window) new ResizeObserver(queue).observe(document.querySelector('.phl-article') ?? document.body);
+      addEventListener('resize', queue);
+    }
+    if (wideCode) document.querySelectorAll('.phl-prose .expressive-code').forEach((ec) => {
+      const pre = ec.querySelector('pre');
+      if (pre && pre.scrollWidth > column + 1) mark(ec);
+    });
+    document.querySelectorAll('.phl-prose table').forEach((t) => {
+      if (t.scrollWidth > column + 1) mark(t);
+    });
+    // A screenshot: an image clearly larger than the column, alone in its paragraph or figure.
+    const block = (img) => {
+      const fig = img.closest('.phl-prose figure');
+      if (fig) return fig;
+      const p = img.closest('.phl-prose > p');
+      return p && p.querySelectorAll('img').length === 1 && !p.textContent.trim() ? p : null;
+    };
+    const check = (img) => {
+      const w = Number(img.getAttribute('width')) || img.naturalWidth;
+      if (w >= column * 1.25 && !img.closest('.phl-gallery, .phl-carousel, .phl-card, .phl-repo')) mark(block(img));
+    };
+    document.querySelectorAll('.phl-prose img').forEach((img) => {
+      if (img.getAttribute('width') || img.complete) check(img);
+      else img.addEventListener('load', () => check(img), { once: true });
+    });
+  }
+
+  // Wide tables: say that they scroll, and mark the side where columns are hidden.
+  document.querySelectorAll('.phl-prose table').forEach((table) => {
+    const hint = document.createElement('p');
+    hint.className = 'phl-table-hint';
+    hint.textContent = tableHint;
+    hint.hidden = true;
+    table.before(hint);
+    table.tabIndex = 0;
+    const update = () => {
+      const hidden = table.scrollWidth - table.clientWidth > 1;
+      const pos = Math.abs(table.scrollLeft);
+      const atStart = pos < 2;
+      const atEnd = pos >= table.scrollWidth - table.clientWidth - 2;
+      const sides = [];
+      if (hidden && !atStart) sides.push('start');
+      if (hidden && !atEnd) sides.push('end');
+      table.dataset.phlScroll = sides.join(' ');
+      hint.hidden = !hidden;
+    };
+    table.addEventListener('scroll', update, { passive: true });
+    addEventListener('resize', update);
+    update();
+  });
+
+  // Reading progress.
+  const bar = document.querySelector('.phl-progress span');
+  const article = document.querySelector('.phl-article');
+  if (bar && article) {
+    const update = () => {
+      const r = article.getBoundingClientRect();
+      const total = r.height - innerHeight;
+      const p = total > 0 ? Math.min(1, Math.max(0, -r.top / total)) : 1;
+      bar.style.transform = `scaleX(${p})`;
+    };
+    addEventListener('scroll', update, { passive: true });
+    addEventListener('resize', update);
+    update();
+  }
+
+  // Reading mode: hides everything but the text; remembered; Escape exits.
+  const zen = document.querySelector('[data-phl-zen]');
+  if (zen) {
+    const set = (on) => {
+      document.documentElement.classList.toggle('phl-zen', on);
+      zen.setAttribute('aria-pressed', String(on));
+      zen.textContent = on ? zen.dataset.off : zen.dataset.on;
+      try { localStorage.setItem('phl-zen', on ? '1' : ''); } catch (e) {}
+    };
+    let saved = false;
+    try { saved = localStorage.getItem('phl-zen') === '1'; } catch (e) {}
+    if (saved) set(true);
+    zen.addEventListener('click', () => set(!document.documentElement.classList.contains('phl-zen')));
+    addEventListener('keydown', (e) => e.key === 'Escape' && document.documentElement.classList.contains('phl-zen') && set(false));
+  }
+})();</script></main><footer class="phl-footer"><div class="phl-footer-inner"><nav class="phl-footer-nav" aria-label="Меню в подвале"><ul><li><a href="/tools/traefik-compose/">Генератор docker-compose</a></li><li><a href="/tools/compose-quadlet/">Compose в Podman Quadlet</a></li><li><a href="/tools/proxmox-quorum/">Кворум Proxmox</a></li><li><a href="/tools/opnsense-vlan-planner/">Планировщик VLAN</a></li><li><a href="/tools/rackplan/">Планировщик стойки</a></li><li><a href="/privacy/">Политика конфиденциальности</a></li></ul></nav><ul class="phl-social-links phl-footer-social" aria-label="Соцсети"><li><a href="https://www.youtube.com/@prohomelab" rel="me noopener noreferrer" target="_blank" aria-label="YouTube" title="YouTube" style="--phl-brand-l:#ff0000;--phl-brand-d:#ff0000" data-phl-brand><svg xmlns="http://www.w3.org/2000/svg" width="1em" height="1em" viewBox="0 0 24 24" class="phl-icon" aria-hidden="true" focusable="false"><path fill="currentColor" d="M23.498 6.186a3.02 3.02 0 0 0-2.122-2.136C19.505 3.545 12 3.545 12 3.545s-7.505 0-9.377.505A3.02 3.02 0 0 0 .502 6.186C0 8.07 0 12 0 12s0 3.93.502 5.814a3.02 3.02 0 0 0 2.122 2.136c1.871.505 9.376.505 9.376.505s7.505 0 9.377-.505a3.02 3.02 0 0 0 2.122-2.136C24 15.93 24 12 24 12s0-3.93-.502-5.814M9.545 15.568V8.432L15.818 12z"/></svg></a></li><li><a href="https://github.com/stilicho2011/ubuntu_rep" rel="me noopener noreferrer" target="_blank" aria-label="GitHub" title="GitHub" style="--phl-brand-l:#181717" data-phl-brand><svg xmlns="http://www.w3.org/2000/svg" width="1em" height="1em" viewBox="0 0 24 24" class="phl-icon" aria-hidden="true" focusable="false"><path fill="currentColor" d="M12 .297c-6.63 0-12 5.373-12 12c0 5.303 3.438 9.8 8.205 11.385c.6.113.82-.258.82-.577c0-.285-.01-1.04-.015-2.04c-3.338.724-4.042-1.61-4.042-1.61C4.422 18.07 3.633 17.7 3.633 17.7c-1.087-.744.084-.729.084-.729c1.205.084 1.838 1.236 1.838 1.236c1.07 1.835 2.809 1.305 3.495.998c.108-.776.417-1.305.76-1.605c-2.665-.3-5.466-1.332-5.466-5.93c0-1.31.465-2.38 1.235-3.22c-.135-.303-.54-1.523.105-3.176c0 0 1.005-.322 3.3 1.23c.96-.267 1.98-.399 3-.405c1.02.006 2.04.138 3 .405c2.28-1.552 3.285-1.23 3.285-1.23c.645 1.653.24 2.873.12 3.176c.765.84 1.23 1.91 1.23 3.22c0 4.61-2.805 5.625-5.475 5.92c.42.36.81 1.096.81 2.22c0 1.606-.015 2.896-.015 3.286c0 .315.21.69.825.57C20.565 22.092 24 17.592 24 12.297c0-6.627-5.373-12-12-12"/></svg></a></li><li><a href="https://t.me/stilicho2011_videos" rel="me noopener noreferrer" target="_blank" aria-label="Telegram" title="Telegram" style="--phl-brand-l:#1991cd;--phl-brand-d:#26a5e4" data-phl-brand><svg xmlns="http://www.w3.org/2000/svg" width="1em" height="1em" viewBox="0 0 24 24" class="phl-icon" aria-hidden="true" focusable="false"><path fill="currentColor" d="M11.944 0A12 12 0 0 0 0 12a12 12 0 0 0 12 12a12 12 0 0 0 12-12A12 12 0 0 0 12 0zm4.962 7.224c.1-.002.321.023.465.14a.5.5 0 0 1 .171.325c.016.093.036.306.02.472c-.18 1.898-.962 6.502-1.36 8.627c-.168.9-.499 1.201-.82 1.23c-.696.065-1.225-.46-1.9-.902c-1.056-.693-1.653-1.124-2.678-1.8c-1.185-.78-.417-1.21.258-1.91c.177-.184 3.247-2.977 3.307-3.23c.007-.032.014-.15-.056-.212s-.174-.041-.249-.024q-.159.037-5.061 3.345q-.72.495-1.302.48c-.428-.008-1.252-.241-1.865-.44c-.752-.245-1.349-.374-1.297-.789q.04-.324.893-.663q5.247-2.286 6.998-3.014c3.332-1.386 4.025-1.627 4.476-1.635"/></svg></a></li><li><a href="https://boosty.to/stilicho2011" rel="me noopener noreferrer" target="_blank" aria-label="Boosty" title="Boosty" style="--phl-brand-l:#f05822;--phl-brand-d:#f15f2c" data-phl-brand><svg xmlns="http://www.w3.org/2000/svg" width="1em" height="1em" viewBox="0 0 24 24" class="phl-icon" aria-hidden="true" focusable="false"><path fill="currentColor" d="M2.661 14.337L6.801 0h6.362L11.88 4.444l-.038.077l-3.378 11.733h3.15q-1.982 4.934-3.086 7.733c-5.816-.063-7.442-4.228-6.02-9.155M8.554 24l7.67-11.035h-3.25l2.83-7.073c4.852.508 7.137 4.33 5.791 8.952C20.16 19.81 14.344 24 8.68 24h-.127z"/></svg></a></li></ul><div class="phl-footer-meta"><p><span>© 2025-2026 Stilicho2011. All Rights Reserved.</span><span class="phl-footer-credit">Тема: <a href="https://prohomelab.com">ProHomeLab</a></span><button type="button" class="phl-consent-open" data-phl-consent-open hidden>Настройки аналитики</button></p><div class="phl-footer-tools"><a class="phl-to-top" href="#top"><svg xmlns="http://www.w3.org/2000/svg" width="1em" height="1em" viewBox="0 0 24 24" class="phl-icon" aria-hidden="true" focusable="false"><path fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="m5 12l7-7l7 7m-7 7V5"/></svg>Наверх</a></div></div></div></footer><div class="phl-consent" data-phl-consent data-mode="opt-in" role="region" aria-label="Аналитика" hidden><p><span data-phl-consent-text>Разрешить обезличенную статистику посещений?</span> <a href="/privacy/" data-phl-consent-policy>Подробнее</a></p><div class="phl-consent-actions"><button type="button" data-phl-consent-choice="granted">Разрешить</button><button type="button" data-phl-consent-choice="denied">Отказаться</button></div></div><script>(function(){const TEXTS = {"ru":{"lang":"ru-RU","label":"Аналитика","text":"Разрешить обезличенную статистику посещений?","policy":"Подробнее","href":"/privacy/","granted":"Разрешить","denied":"Отказаться","seen":"Понятно"},"en":{"lang":"en","label":"Analytics","text":"Allow anonymous visit statistics?","policy":"Details","href":"/en/privacy/","granted":"Accept","denied":"Decline","seen":"OK"}};
+const PAGE = "ru";
+
+      (() => {
+        const box = document.querySelector('[data-phl-consent]');
+        if (!box) return;
+        const key = 'phl-consent';
+        let saved = null;
+        try { saved = localStorage.getItem(key); } catch (e) {}
+        const texts = TEXTS;
+        const reader = window.__phlReaderLocale && window.__phlReaderLocale();
+        const tx = reader && reader !== PAGE && texts[reader];
+        if (tx) {
+          box.lang = tx.lang;
+          box.setAttribute('aria-label', tx.label);
+          box.querySelector('[data-phl-consent-text]').textContent = tx.text;
+          const pol = box.querySelector('[data-phl-consent-policy]');
+          if (pol && tx.href) { pol.textContent = tx.policy; pol.href = tx.href; }
+          box.querySelectorAll('[data-phl-consent-choice]').forEach((b) => { b.textContent = tx[b.dataset.phlConsentChoice] || b.textContent; });
+        }
+        const show = () => { box.hidden = false; };
+        if (!saved) show();
+        box.addEventListener('click', (e) => {
+          const b = e.target.closest('[data-phl-consent-choice]');
+          if (!b) return;
+          const value = b.dataset.phlConsentChoice;
+          try { localStorage.setItem(key, value); } catch (e) {}
+          box.hidden = true;
+          if (value === 'granted' && window.__phlAnalytics) window.__phlAnalytics();
+          // Declining after accepting: counters already loaded on this page stop with the next page.
+        });
+        document.querySelectorAll('[data-phl-consent-open]').forEach((el) => {
+          el.hidden = false;
+          el.addEventListener('click', (e) => { e.preventDefault(); show(); box.querySelector('button')?.focus(); });
+        });
+      })();
+    })();</script></body></html>

@@ -1,0 +1,148 @@
+<?xml version="1.0" encoding="utf-8"?>
+<rss version="2.0" xmlns:atom="http://www.w3.org/2005/Atom" xmlns:content="http://purl.org/rss/1.0/modules/content/" xmlns:dc="http://purl.org/dc/elements/1.1/">
+  <channel>
+    <title>Network | ProHomeLab</title>
+    <link>https://prohomelab.com/posts/network/</link>
+    <description>Сайт про homelab, self-hosting и IT: инструкции по установке серверов, виртуализация, Docker, Proxmox, безопасность и автоматизация.</description>
+    <language>ru-RU</language>
+    <lastBuildDate>Tue, 04 Nov 2025 00:00:00 GMT</lastBuildDate>
+    <generator>ProHomeLab theme for Astro</generator>
+    <atom:link href="https://prohomelab.com/posts/network/index.xml" rel="self" type="application/rss+xml" />
+    <item>
+      <title>Раздельный DNS - гайд от LinuxServer.io</title>
+      <link>https://prohomelab.com/posts/split-dns/</link>
+      <guid isPermaLink="true">https://prohomelab.com/posts/split-dns/</guid>
+      <pubDate>Tue, 04 Nov 2025 00:00:00 GMT</pubDate>
+      <dc:creator>Stilicho2011</dc:creator>
+      <category>Networking</category>
+      <category>OPNsense</category>
+      <category>pfSense</category>
+      <category>Pi-hole</category>
+      <category>AdGuard</category>
+      <description>Split DNS - настройка доменных имен с разным разрешением для внутренней сети и интернета. Принципы работы, преимущества и примеры применения.</description>
+      <content:encoded><![CDATA[<h2 id="что-такое-split-dns">Что такое Split DNS</h2>
+<p>Термин <strong>Split DNS</strong> (или <strong>Split-horizon DNS</strong>) переводят как «разделенный DNS» или «DNS с разделенным горизонтом». Один и тот же домен (например, <code>stilicho.ru</code>) разрешается по-разному в зависимости от того, откуда идет запрос: из внутренней локальной сети (LAN) или из интернета.</p>
+<p>Ниже приведен адаптированный и дополненный перевод <a href="https://docs.linuxserver.io/general/split-dns/">оригинального руководства LinuxServer.io</a>. На иллюстрации ниже в качестве примера домена указан <code>my.domain.com</code> из исходной схемы, а в конфигурациях далее используется единый пример <code>stilicho.ru</code>.</p>
+<p><img alt="Схема работы раздельного DNS для внутренней и внешней сети" loading="lazy" decoding="async" width="1503" height="1149" src="https://prohomelab.com/_astro/0.C9AubAXH_tR2zx.webp"></p>
+<p>Раздельный DNS позволяет отдавать внутренним клиентам локальный IP-адрес вашего обратного прокси, а внешним - публичный адрес. В результате локальным запросам к вашим сервисам не нужно выходить на внешний интерфейс роутера:</p>
+<ul>
+<li><strong>Быстрее в пределах подсети.</strong> В одном L2-сегменте трафик идет напрямую к внутреннему серверу, минуя петлю через маршрутизатор. Если клиент и сервер находятся в разных VLAN, маршрутизация L3 через роутер по-прежнему нужна, но без лишней трансляции через WAN.</li>
+<li><strong>Прозрачные адреса клиентов.</strong> Обратный прокси видит реальные локальные IP-адреса клиентов без подмены через NAT и может применять правила доступа по подсетям.</li>
+<li><strong>Автономность от интернета.</strong> Локальные сервисы продолжают открываться по доменным именам, даже если пропал интернет.</li>
+<li><strong>Независимость от внешних резолверов.</strong> Внутренние имена разрешаются, даже если вышестоящий (upstream) DNS-сервер (провайдера, Google, Cloudflare и т. д.) недоступен.</li>
+</ul>
+<h2 id="требования">Требования</h2>
+<ul>
+<li>Внутренний обратный прокси, <strong>слушающий порты 80 и 443</strong> - например, Traefik (<a href="https://prohomelab.com/posts/traefik-in-docker/">в Docker</a> или <a href="https://prohomelab.com/posts/traefik-in-lxc-part-1/">в LXC</a>).</li>
+<li>Внутренний DNS-резолвер, который поддерживает переопределение записей (host overrides / DNS rewrites) или размещение локальных DNS-зон.</li>
+</ul>
+<h2 id="популярные-конфигурации-dns">Популярные конфигурации DNS</h2>
+<p>Во всех примерах ниже предполагается, что ваш домен - <code>stilicho.ru</code>, а внутренний обратный прокси находится по адресу <code>10.10.10.10</code>.</p>
+<h3 id="opnsense">OPNsense</h3>
+<p>В <a href="https://prohomelab.com/posts/opnsense-26.1/">OPNsense</a> по умолчанию работает <a href="https://prohomelab.com/posts/dns-over-tls-setup-in-opnsense/">Unbound DNS</a>. Перейдите в <code>Services -> Unbound DNS -> Overrides -> Host Overrides</code> и нажмите <code>+</code> (Add):</p>
+<ul>
+<li>Host: <code>*</code></li>
+<li>Domain: <code>stilicho.ru</code></li>
+<li>Type: <code>A</code> (для IPv4-адреса <code>10.10.10.10</code>; выберите <code>AAAA</code>, если настраиваете IPv6)</li>
+<li>IP: <code>10.10.10.10</code></li>
+</ul>
+<p>Нажмите <strong>Save</strong>, а затем <strong>Apply</strong>. В OPNsense 26.1 переопределение с <code>Host: *</code> для <code>A</code> или <code>AAAA</code> создает в Unbound зону типа <code>redirect</code> и запись для самого корневого домена. Поэтому <code>stilicho.ru</code> и все его поддомены <code>*.stilicho.ru</code> уже охвачены одним правилом - отдельная запись с пустым полем <code>Host</code> не нужна.</p>
+<h3 id="pfsense">pfSense</h3>
+<p>В pfSense (DNS Resolver на базе Unbound) форма <code>Services -> DNS Resolver -> General Settings -> Host Overrides</code> не пропускает символ <code>*</code> в поле <code>Host</code> при валидации.</p>
+<ul>
+<li>Если сервисов немного, проще добавить отдельные записи Host Overrides для каждого поддомена (<code>Host</code>, <code>Domain</code>, <code>IP Address</code>).</li>
+<li>Если нужен wildcard сразу на весь домен <code>stilicho.ru</code> и все его поддомены, официальная документация Netgate использует блок <strong>Custom Options</strong> в <code>Services -> DNS Resolver -> General Settings</code> (кнопка <strong>Display Custom Options</strong>):</li>
+</ul>
+<div class="expressive-code"><link rel="stylesheet" href="https://prohomelab.com/_astro/ec.otfqh.css"><figure class="frame"><figcaption class="header"></figcaption><pre data-language="text"><code><div class="ec-line"><div class="code"><span style="--0:#24292e;--1:#e1e4e8">server:</span></div></div><div class="ec-line"><div class="code"><span style="--0:#24292e;--1:#e1e4e8">local-zone: "stilicho.ru" redirect</span></div></div><div class="ec-line"><div class="code"><span style="--0:#24292e;--1:#e1e4e8">local-data: "stilicho.ru 86400 IN A 10.10.10.10"</span></div></div></code></pre><div class="copy"><div aria-live="polite"></div><button title="Copy to clipboard" data-copied="Copied!" data-code="server:local-zone: &#x22;stilicho.ru&#x22; redirectlocal-data: &#x22;stilicho.ru 86400 IN A 10.10.10.10&#x22;"><div></div></button></div></figure></div>
+<p>Учитывайте ограничение из документации Netgate: если для этого же домена в интерфейсе уже заведены обычные <code>Host Overrides</code> или <code>Domain Overrides</code>, они могут конфликтовать с <code>local-zone ... redirect</code>.</p>
+<h3 id="pi-hole-и-dnsmasq">Pi-hole и dnsmasq</h3>
+<p>В Pi-hole v6+ загрузка сторонних файлов из <code>/etc/dnsmasq.d/</code> по умолчанию отключена (видео к статье записывалось на пятой версии). Включите ее командой:</p>
+<div class="expressive-code"><figure class="frame is-terminal"><figcaption class="header"><span class="title"></span><span class="sr-only">Terminal window</span></figcaption><pre data-language="bash"><code><div class="ec-line"><div class="code"><span style="--0:#6F42C1;--1:#B392F0">sudo</span><span style="--0:#24292E;--1:#E1E4E8"> </span><span style="--0:#032F62;--1:#9ECBFF">pihole-FTL</span><span style="--0:#24292E;--1:#E1E4E8"> </span><span style="--0:#005CC5;--1:#79B8FF">--config</span><span style="--0:#24292E;--1:#E1E4E8"> </span><span style="--0:#032F62;--1:#9ECBFF">misc.etc_dnsmasq_d</span><span style="--0:#24292E;--1:#E1E4E8"> </span><span style="--0:#005CC5;--1:#79B8FF">true</span></div></div></code></pre><div class="copy"><div aria-live="polite"></div><button title="Copy to clipboard" data-copied="Copied!" data-code="sudo pihole-FTL --config misc.etc_dnsmasq_d true"><div></div></button></div></figure></div>
+<p>Создайте файл <code>/etc/dnsmasq.d/stilicho.conf</code> со следующим содержимым:</p>
+<div class="expressive-code"><figure class="frame"><figcaption class="header"></figcaption><pre data-language="text"><code><div class="ec-line"><div class="code"><span style="--0:#24292e;--1:#e1e4e8">address=/stilicho.ru/10.10.10.10</span></div></div></code></pre><div class="copy"><div aria-live="polite"></div><button title="Copy to clipboard" data-copied="Copied!" data-code="address=/stilicho.ru/10.10.10.10"><div></div></button></div></figure></div>
+<p>После создания файла обязательно перезапустите службу <code>pihole-FTL</code> (команда <code>pihole reloaddns</code> файлы <code>.conf</code> не перечитывает):</p>
+<div class="expressive-code"><figure class="frame is-terminal"><figcaption class="header"><span class="title"></span><span class="sr-only">Terminal window</span></figcaption><pre data-language="bash"><code><div class="ec-line"><div class="code"><span style="--0:#6F42C1;--1:#B392F0">sudo</span><span style="--0:#24292E;--1:#E1E4E8"> </span><span style="--0:#032F62;--1:#9ECBFF">systemctl</span><span style="--0:#24292E;--1:#E1E4E8"> </span><span style="--0:#032F62;--1:#9ECBFF">restart</span><span style="--0:#24292E;--1:#E1E4E8"> </span><span style="--0:#032F62;--1:#9ECBFF">pihole-FTL</span></div></div></code></pre><div class="copy"><div aria-live="polite"></div><button title="Copy to clipboard" data-copied="Copied!" data-code="sudo systemctl restart pihole-FTL"><div></div></button></div></figure></div>
+<p>Если Pi-hole запущен в Docker, перезапустите сам контейнер (<code>docker restart &#x3C;имя_контейнера></code>). Для одной-двух директив в Pi-hole v6 можно обойтись и без <code>etc_dnsmasq_d</code> - добавить строку через параметр <code>misc.dnsmasq_lines</code> в <code>/etc/pihole/pihole.toml</code> или в веб-интерфейсе (<code>Settings -> All Settings -> Miscellaneous</code>).</p>
+<p>Директива <code>address=/stilicho.ru/10.10.10.10</code> отдает локальную <code>A</code>-запись и для <code>stilicho.ru</code>, и для поддоменов <code>*.stilicho.ru</code>. Но если на публичном DNS у домена есть запись <code>AAAA</code>, а клиенты в локальной сети работают по IPv6, запросы <code>AAAA</code> могут уходить к вышестоящему резолверу и возвращать публичный IPv6-адрес.</p>
+<h3 id="adguard-home">AdGuard Home</h3>
+<p>Перейдите в <code>Filters -> DNS rewrites -> Add DNS rewrite</code>:</p>
+<ul>
+<li>Domain name: <code>*.stilicho.ru</code></li>
+<li>IP Address: <code>10.10.10.10</code></li>
+</ul>
+<p>Правило <code>*.stilicho.ru</code> в <code>DNS rewrites</code> охватывает только поддомены. Если на внутренний прокси нужно направлять и сам корневой домен <code>stilicho.ru</code>, добавьте для него отдельную запись.</p>
+<h2 id="проблемы-с-wireguard">Проблемы с WireGuard</h2>
+<p>Если вы поднимаете сервер WireGuard на том же домене (например, <code>wg.stilicho.ru</code>), этот поддомен нельзя перенаправлять через Split DNS на локальный IP прокси. Иначе при переключении телефона или ноутбука между Wi-Fi и мобильной сетью клиент начнет резолвить VPN-эндпоинт во внутренний адрес прокси, и туннель оборвется.</p>
+<p>В AdGuard Home штатный способ исключить поддомен из wildcard-правила - добавить в <code>Filters -> DNS rewrites</code> еще одну перезапись с <code>wg.stilicho.ru</code> на <code>wg.stilicho.ru</code>. В релизе v1.0.0 веб-интерфейс ошибочно отклонял такое правило, но в версии v1.0.1 это исправили. Если вы используете v1.0.0, тот же результат можно получить через <code>Filters -> Custom filtering rules</code>:</p>
+<div class="expressive-code"><figure class="frame"><figcaption class="header"></figcaption><pre data-language="text"><code><div class="ec-line"><div class="code"><span style="--0:#24292e;--1:#e1e4e8">||stilicho.ru^$dnsrewrite=10.10.10.10</span></div></div><div class="ec-line"><div class="code"><span style="--0:#24292e;--1:#e1e4e8">@@||wg.stilicho.ru^$dnsrewrite</span></div></div></code></pre><div class="copy"><div aria-live="polite"></div><button title="Copy to clipboard" data-copied="Copied!" data-code="||stilicho.ru^$dnsrewrite=10.10.10.10@@||wg.stilicho.ru^$dnsrewrite"><div></div></button></div></figure></div>
+<h2 id="nat-reflection--nat-loopback--hairpin-nat">NAT Reflection / NAT Loopback / Hairpin NAT</h2>
+<p>Альтернатива раздельному DNS на уровне маршрутизатора - <strong>NAT Reflection</strong> (он же NAT Loopback или Hairpin NAT). Эта функция позволяет устройствам из локальной сети обращаться к сервисам по внешнему WAN-адресу: роутер перенаправляет такой запрос внутрь через DNAT. Если клиент и сервер находятся в одной подсети, hairpin-схеме обычно требуется еще и SNAT (маскарадинг) на обратном пути, чтобы ответные пакеты тоже шли через роутер. Из-за этого весь локальный трафик нагружает маршрутизатор, а обратный прокси при SNAT видит адрес роутера вместо реального IP клиента.</p>
+<p>Учитывайте также взаимодействие с проксированием Cloudflare (оранжевое облако): при его включении публичный DNS отдает IP-адрес Cloudflare, а не внешний IP вашего роутера. Локальный трафик в таком случае уходит наружу к Cloudflare, и правило NAT Reflection для WAN-адреса домашнего маршрутизатора просто не срабатывает. Раздельный DNS этой проблемы лишен.</p>]]></content:encoded>
+    </item>
+    <item>
+      <title>Виртуализация роутера в Proxmox - Плюсы и минусы, подводные камни</title>
+      <link>https://prohomelab.com/posts/router-virtualization-pros-and-cons/</link>
+      <guid isPermaLink="true">https://prohomelab.com/posts/router-virtualization-pros-and-cons/</guid>
+      <pubDate>Mon, 14 Jul 2025 00:00:00 GMT</pubDate>
+      <dc:creator>Stilicho2011</dc:creator>
+      <category>Networking</category>
+      <category>Proxmox</category>
+      <category>OPNsense</category>
+      <category>pfSense</category>
+      <category>MikroTik</category>
+      <category>Виртуализация</category>
+      <category>Homelab</category>
+      <description>Обзор преимуществ и недостатков виртуализации маршрутизатора (OPNsense, pfSense, MikroTik CHR) в Proxmox VE - когда это оправдано, а когда лучше оставить отдельное железо.</description>
+      <content:encoded><![CDATA[<p>Запуск маршрутизатора вроде <strong>OPNsense</strong>, <strong>pfSense</strong>, <strong>OpenWrt</strong> или <strong>MikroTik CHR</strong> внутри <strong>Proxmox VE</strong> - один из самых спорных сценариев в homelab. С одной стороны, это экономит место, розетки и позволяет делать снапшоты перед правкой правил. С другой - вся сеть дома начинает зависеть от работы гипервизора. Разбираем плюсы, риски и технические нюансы такого подхода.</p>
+<blockquote>
+<p>Если вам понравилась эта статья, вы можете стать спонсором на <a href="https://boosty.to/stilicho2011">Boosty</a>.</p>
+</blockquote>
+<h2 id="зачем-виртуализировать-роутер">Зачем виртуализировать роутер</h2>
+<p>Главная причина - консолидация. Когда сервер на Proxmox VE уже работает круглосуточно, выносить маршрутизатор в виртуальную машину часто проще и дешевле, чем покупать и обслуживать отдельный мини-ПК или сетевой шлюз. Это также удобный способ обкатать <a href="https://prohomelab.com/posts/opnsense-26.1/">OPNsense</a>, <a href="https://prohomelab.com/posts/opnsense-firewall-segmentation/">сегментацию сети по VLAN</a> или новые правила firewall со страховкой в виде снапшота.</p>
+<h2 id="преимущества-виртуализации-роутера-в-proxmox">Преимущества виртуализации роутера в Proxmox</h2>
+<ul>
+<li><strong>Экономия на оборудовании и питании.</strong> Один сервер берет на себя и сервисы, и роль шлюза без покупки отдельной железки.</li>
+<li><strong>Снапшоты и быстрый откат.</strong> Перед крупным обновлением или сменой правил маршрутизации можно сделать снапшот ВМ и вернуться к рабочему состоянию за пару секунд.</li>
+<li><strong>Удобное резервное копирование и перенос.</strong> Конфигурация и весь диск роутера попадают в общий график бэкапов, например в <a href="https://prohomelab.com/posts/proxmox-backup-server-4-2-installation-guide/">Proxmox Backup Server</a>.</li>
+<li><strong>Гибкость сетевой топологии.</strong> Виртуальные коммутаторы (Linux Bridge, Open vSwitch) позволяют быстро связывать роутер с другими ВМ и контейнерами на том же хосте без лишних патч-кордов.</li>
+<li><strong>Поддержка PCI Passthrough и SR-IOV.</strong> При необходимости физические сетевые карты можно передать напрямую в виртуальную машину.</li>
+</ul>
+<h2 id="недостатки-и-подводные-камни">Недостатки и подводные камни</h2>
+<ul>
+<li><strong>Зависимость всей сети от гипервизора.</strong> Если Proxmox «падает» или уходит на плановую перезагрузку (например, после обновления ядра), вместе с ним отключаются маршрутизация, DHCP и внутренний DNS.</li>
+<li><strong>Готовность сетевых служб при старте.</strong> Сам Proxmox загружается первым как хост, но пока не поднимется ВМ с роутером, ни у гипервизора, ни у остальных гостей нет шлюза, DHCP, DNS, NTP и доступа к внешним хранилищам (NFS/SMB).</li>
+<li><strong>Сетевые интерфейсы и аппаратный оффлоадинг.</strong> Связка <code>Linux Bridge + VirtIO</code> хорошо подходит как базовая схема, а итоговая пропускная способность зависит от профиля трафика, размера пакетов, CPU и включенных функций (IDS/IPS, VPN). Но для гостевых систем на FreeBSD критичны настройки оффлоадинга: для pfSense Netgate прямо рекомендует проверить отключение <code>hardware checksum offload</code> (с последующей перезагрузкой ВМ), а в OPNsense нужно сверить параметры <strong>Hardware CRC</strong>, <strong>TSO</strong> и <strong>LRO</strong> в <code>Interfaces -> Settings</code>.</li>
+<li><strong>Ограничения PCI Passthrough в кластере.</strong> Проброс физической сетевой карты в ВМ делает невозможной живую миграцию. Перезапуск такой ВМ средствами HA на другом узле возможен только при соблюдении условий: на целевой ноде доступна совместимая сетевая карта через <strong>Proxmox Resource Mapping</strong>, а также все нужные сети и диски ВМ.</li>
+<li><strong>Более сложная диагностика.</strong> При сетевом сбое приходится проверять сразу несколько уровней: физический порт и драйвер хоста -> виртуальный мост (или passthrough) -> ОС внутри ВМ.</li>
+</ul>
+<h2 id="что-выбрать---vm-или-lxc">Что выбрать - VM или LXC</h2>
+<ul>
+<li><strong>VM (KVM/QEMU)</strong> - единственный рабочий вариант для <strong>OPNsense</strong>, <strong>pfSense</strong> и <strong>MikroTik CHR</strong>. OPNsense и pfSense основаны на FreeBSD, а LXC в Proxmox разделяет Linux-ядро хоста и запускать не-Linux ОС физически не может. MikroTik CHR также поставляется как образ отдельной гостевой ОС под гипервизор.</li>
+<li><strong>LXC</strong> - технически возможен только для Linux-решений вроде <strong>OpenWrt</strong>, но для пограничного маршрутизатора с firewall и NAT виртуальная машина все равно предпочтительнее из-за полной изоляции сетевого стека и ядра.</li>
+</ul>
+<h2 id="практические-советы-по-настройке">Практические советы по настройке</h2>
+<ul>
+<li><strong>Настройте порядок загрузки и задержку.</strong> В параметрах ВМ роутера задайте <code>Start/Shutdown order</code> (<code>order=1</code>) и <code>Startup delay</code>, чтобы остальные ВМ и контейнеры на той же ноде ждали готовности сети. Учитывайте, что виртуальные машины под управлением Proxmox HA используют собственный порядок запуска, а не локальный <code>Start/Shutdown order</code> узла.</li>
+<li><strong>Продумайте аварийный доступ до гипервизора.</strong> Заранее выделите отдельный порт управления со статическим IP вне DHCP и маршрутизации виртуального роутера (или используйте IPMI/IP-KVM и физическую консоль). Иначе при зависании ВМ роутера вы не сможете зайти в веб-интерфейс Proxmox по сети.</li>
+<li><strong>Используйте ИБП и Watchdog.</strong> Скачок питания или зависание хоста при виртуальном шлюзе бьет сразу по всей сети, поэтому резервное питание для хоста и коммутатора обязательно.</li>
+<li><strong>Делайте внешние бэкапы конфига.</strong> Храните экспортированный <code>config.xml</code> OPNsense/pfSense или резервную копию ВМ отдельно от массива, на котором крутится гипервизор.</li>
+<li><strong>Кластер и HA - осознанно.</strong> Отказоустойчивость в <a href="https://prohomelab.com/posts/proxmox-cluster/">кластере Proxmox VE</a> требует <a href="https://prohomelab.com/posts/proxmox-cluster-types/">общего или реплицируемого хранилища</a> и согласованной физической коммутации WAN/LAN между нодами, что заметно усложняет схему.</li>
+</ul>
+<h2 id="когда-виртуализация-роутера-оправдана-а-когда-нет">Когда виртуализация роутера оправдана, а когда нет</h2>
+<p>Виртуализировать маршрутизатор имеет смысл, если:</p>
+<ul>
+<li>вы хотите обкатать конфигурацию и не готовы выделять отдельный мини-ПК под шлюз;</li>
+<li>на одиночном хосте вы четко понимаете, что именно перестанет работать во время его перезагрузки, и знаете, как открыть Proxmox по статическому адресу управления или через консоль;</li>
+<li>вы готовы мириться с коротким простоем сети при обслуживании гипервизора.</li>
+</ul>
+<p>Лучше оставить отдельный физический роутер, если:</p>
+<ul>
+<li>сервер часто перезагружается для экспериментов, тестов оборудования или пересборки стенда;</li>
+<li>доступ к сети нужен постоянно (работа из дома, умный дом, удаленный доступ других пользователей), а отказоустойчивого кластера нет;</li>
+<li>у вас нет резервного канала управления хостом на случай сбоя ВМ роутера.</li>
+</ul>
+<h2 id="итог">Итог</h2>
+<p>Для домашней лаборатории виртуальный роутер в Proxmox VE - рабочий и экономичный вариант, если заранее продумать порядок старта гостей, настройки VirtIO/оффлоадинга и независимый способ попасть на сам гипервизор. Если же домашняя сеть должна оставаться онлайн независимо от ваших экспериментов с сервером, отдельный аппаратный шлюз избавит от лишних точек отказа.</p>]]></content:encoded>
+    </item>
+  </channel>
+</rss>

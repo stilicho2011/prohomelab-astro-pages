@@ -1,0 +1,995 @@
+<?xml version="1.0" encoding="utf-8"?>
+<rss version="2.0" xmlns:atom="http://www.w3.org/2005/Atom" xmlns:content="http://purl.org/rss/1.0/modules/content/" xmlns:dc="http://purl.org/dc/elements/1.1/">
+  <channel>
+    <title>Backup | ProHomeLab</title>
+    <link>https://prohomelab.com/posts/backup/</link>
+    <description>Сайт про homelab, self-hosting и IT: инструкции по установке серверов, виртуализация, Docker, Proxmox, безопасность и автоматизация.</description>
+    <language>ru-RU</language>
+    <lastBuildDate>Mon, 05 Oct 2026 00:00:00 GMT</lastBuildDate>
+    <generator>ProHomeLab theme for Astro</generator>
+    <atom:link href="https://prohomelab.com/posts/backup/index.xml" rel="self" type="application/rss+xml" />
+    <item>
+      <title>Vinchin Backup &amp; Recovery V9.0 SP3 - обзор и практика на Proxmox VE</title>
+      <link>https://prohomelab.com/posts/vinchin-backup-proxmox/</link>
+      <guid isPermaLink="true">https://prohomelab.com/posts/vinchin-backup-proxmox/</guid>
+      <pubDate>Mon, 05 Oct 2026 00:00:00 GMT</pubDate>
+      <dc:creator>Stilicho2011</dc:creator>
+      <category>Backup</category>
+      <category>Backup</category>
+      <category>Proxmox</category>
+      <category>Vinchin</category>
+      <category>Импортозамещение</category>
+      <description>Разбираю Vinchin Backup &amp; Recovery V9.0 SP3 - платформонезависимое резервное копирование и миграцию для смешанной и импортонезависимой инфраструктуры: архитектуру, установку на голое железо, поддержку Proxmox VE и российских платформ виртуализации (zVirt, РЕД, ROSA, HOSTVM), а также подробное сравнение с Proxmox Backup Server.</description>
+      <content:encoded><![CDATA[<h2 id="введение">Введение</h2>
+<p>Vinchin Backup &#x26; Recovery V9.0 SP3 заметно отличается от привычных инструментов для создания бэкапов в <a href="https://prohomelab.com/posts/homelabbing/">homelab</a>. Это корпоративная платформа, объединяющая резервное копирование, восстановление, миграцию и защиту данных для виртуальной, физической, облачной и гибридной инфраструктуры.</p>
+<p>Главное отличие Vinchin - он не привязан к одному гипервизору, как <a href="https://prohomelab.com/posts/proxmox-backup-server-4-2-installation-guide/">Proxmox Backup Server</a> к Proxmox. Один инструмент поддерживает больше 15 платформ виртуализации, включая актуальные для российского рынка zVirt, РЕД Виртуализацию, ROSA Virtualization и HOSTVM. Ниже разберем архитектуру продукта, установку на голое железо, интеграцию с Proxmox VE и сравнение с PBS.</p>
+<div class="phl-callout" data-callout="note">
+<div class="phl-callout-title"><span class="phl-callout-icon" aria-hidden="true"></span><span class="phl-callout-title-text">Заметка</span></div>
+<div class="phl-callout-content">
+<p>У меня нет VMware, поэтому источником для миграции в практической части будет Proxmox VE. Целевой платформой в итоге стал не oVirt и не RHV, а <strong>XCP-ng</strong>. RHV отпал сразу - его жизненный цикл официально закончился 31 августа 2026 года (продукт заменен на OpenShift Virtualization). oVirt тоже не подошел: готовый appliance-образ oVirt Node NG, на который рассчитаны более простые сценарии установки, сами разработчики в январе 2026 посчитали как не рекомендуемый к использованию - разворачивать его для теста сейчас не имеет смысла, а альтернативный путь (это установка обычного EL9 + пакеты вручную) уже не так прост, как хотелось бы для домашней лаборатории. Да и какой EL9 в 2026 году?! XCP-ng, в отличие от обеих этих историй, ставится одним ISO-образом - как Proxmox VE - и активно развивается компанией Vates без всей этой путаницы. Тем более, что в любом случае о XCP-NG будет обзор на канале, так что тянуть подумал я?!</p>
+</div>
+</div>
+<p>Важный нюанс, о котором стоит сказать сразу: Vinchin бэкапит виртуалки, а не сам хост Proxmox целиком (подробнее - в разделе 11). А если коротко сравнивать с PBS, то PBS бесплатен и глубже интегрирован в систему, если у вас только Proxmox. Vinchin выигрывает, когда инфраструктура смешанная или когда планируется переход на другую платформу. Подробнее о плюсах и минусах для домашней лаборатории - в разделе 13.</p>
+<div class="phl-callout" data-callout="note">
+<div class="phl-callout-title"><span class="phl-callout-icon" aria-hidden="true"></span><span class="phl-callout-title-text">Заметка</span></div>
+<div class="phl-callout-content">
+<p>Ссылка на скачивание демо версии - <a href="https://www.vinchin.com/ru/support/vm-backup-free-trial.html?s=ukcjvsi6u0">https://www.vinchin.com/ru/support/vm-backup-free-trial.html?s=ukcjvsi6u0</a></p>
+</div>
+</div>
+<h2 id="1-общее-позиционирование-продукта">1. Общее позиционирование продукта</h2>
+<p>По заявлению разработчиков, Vinchin Backup &#x26; Recovery V9.0 SP3 закрывает полное резервное копирование VM с восстановлением отдельных файлов, кроссплатформенную миграцию (V2V и другие сценарии), непрерывную защиту данных (CDP - Continuous Data Protection), аварийное восстановление и failover.</p>
+<p>Для домашней лаборатории здесь важен прежде всего практический аспект: Vinchin решает те же задачи, что и Proxmox Backup Server, но добавляет поддержку множества других платформ под одной лицензией и консолью.</p>
+<h2 id="2-широкая-поддержка-платформ-виртуализации">2. Широкая поддержка платформ виртуализации</h2>
+<p>Одна из ключевых особенностей Vinchin - широкая поддержка самых разнообразных платформ виртуализации.
+Vinchin Backup &#x26; Recovery поддерживает резервное копирование и восстановление для целого ряда гипервизоров, включая (помимо прочих) Hyper-V, Proxmox, XCP-ng, oVirt, H3C CAS/UIS, ZStack, Sangfor HCI, OpenStack, Huawei FusionCompute, Red Hat Virtualization, Oracle OLVM, XenServer/Citrix Hypervisor.</p>
+<p>Отдельно стоит выделить платформы, актуальные для российского рынка и локальной инфраструктуры:</p>
+<ul>
+<li><strong>Proxmox VE</strong> - основная платформа этого обзора, поддерживается с версии Vinchin 7.2. Решение от Alt Linux на базе PVE технически тоже может работать, но в <a href="https://www.vinchin.com/vm-backup/vm-backup-compatibility-matrix.html">официальной матрице совместимости</a> оно не указано и на стенде не проверялось - это лишь предположение;</li>
+<li><strong>zVirt</strong> - российская платформа виртуализации на базе oVirt/KVM от «Орион софт»;</li>
+<li><strong>РЕД Виртуализация</strong> - платформа от «РЕД СОФТ»;</li>
+<li><strong>ROSA Virtualization</strong> - платформа от НТЦ ИТ РОСА, также на базе oVirt/KVM;</li>
+<li><strong>HOSTVM</strong> - еще одно российское решение для виртуализации.</li>
+</ul>
+<div class="phl-callout" data-callout="note">
+<div class="phl-callout-title"><span class="phl-callout-icon" aria-hidden="true"></span><span class="phl-callout-title-text">Заметка</span></div>
+<div class="phl-callout-content">
+<p>Хозяйке на заметку. Пока готовился настоящий обзор, ZStack (тот самый вендор из списка выше) выпустил <strong>ZSvirt Community Edition</strong> - открытую версию своего движка ZSphere, позиционируемую как альтернатива VMware, с live миграцией, шифрованием и поддержкой <a href="https://prohomelab.com/posts/terraform-proxmox-vm-automation/">Terraform</a>. Релиз v1.0.0 совсем свежий (на дату написания статьи), и в настоящем обзоре платформа не тестировалась - слишком рано делать выводы о стабильности и реальной совместимости именно с Vinchin (в списке поддержки у вендора - корпоративный ZStack Cloud, а не указанный новый open-source форк). Но штука любопытная, и считаю достойной отдельного обзора в будущем.</p>
+</div>
+</div>
+<p>Поддержка РЕД Виртуализации и ROSA Virtualization появилась в Vinchin с версии 8.0, вместе с поддержкой сопутствующих ОС РЕД ОС и Astra Linux в виртуализированных средах.</p>
+<h2 id="3-актуальность-для-российского-рынка">3. Актуальность для российского рынка</h2>
+<p>Для российского рынка особенно актуальны сценарии, связанные с переходом с VMware, Hyper-V и других зарубежных платформ на альтернативные решения виртуализации. На данный факт делают упор и сами разработчики Vinchin.</p>
+<p>Vinchin может быть интересен компаниям, которые:</p>
+<ul>
+<li>рассматривают альтернативы VMware;</li>
+<li>используют смешанную инфраструктуру с несколькими платформами виртуализации одновременно (например, Proxmox уже развернут, но часть нагрузки еще остается на других, старых системах);</li>
+<li>переходят на отечественные или open-source платформы (zVirt, РЕД, ROSA, HOSTVM);</li>
+<li>хотят централизованно управлять резервным копированием и восстановлением в разных средах вместо набора разрозненных инструментов под каждую платформу.</li>
+</ul>
+<h2 id="4-миграция-и-восстановление-между-разными-средами">4. Миграция и восстановление между разными средами</h2>
+<p>Помимо стандартного резервного копирования и восстановления, у Vinchin есть развитый набор сценариев миграции и переноса рабочих нагрузок между разными средами:</p>
+<ul>
+<li><strong>V2V</strong> - миграция виртуальных машин между разными платформами виртуализации;</li>
+<li><strong>P2V</strong> - миграция физического сервера в виртуальную среду;</li>
+<li><strong>P2P</strong> - миграция между физическими серверами;</li>
+<li><strong>C2C</strong> - миграция между облачными средами;</li>
+<li><strong>C2V</strong> - миграция из облачной среды в виртуальную;</li>
+<li><strong>P2C</strong> - миграция физического сервера в облачную среду.</li>
+</ul>
+<p>Для российского рынка могут быть интересны сценарии миграции именно с VMware на альтернативные платформы.
+По данным вендора, V2V-миграция поддерживается между 19 ведущими платформами виртуализации, включая как мировые бренды, так и перечисленные выше отечественные решения.</p>
+<p>Показательный пример такого перехода - миграция VMware → zVirt. У вендора есть отдельная видеоинструкция по этому сценарию.
+VMware у меня в домашней лаборатории нет (используется только Proxmox VE), поэтому здесь описан общий принцип, а не пошаговый личный опыт. В общих чертах сценарий выглядит так: Vinchin подключается одновременно к исходной VMware-инфраструктуре и к целевому zVirt, снимает образ VM с VMware и напрямую восстанавливает его на zVirt, минуя промежуточные ручные конвертации диска и настройку с нуля. Возможности Vinchin здесь шире, чем просто V2V. Продукт может быть полезен в комплексных проектах миграции и модернизации IT-инфраструктуры в целом, а не только как разовый конвертер образов.</p>
+<p>Ключевое архитектурное отличие от PBS здесь не в том, что Vinchin «лучше переносит виртуальные машины между разными платформами», а в том, что PBS вообще не может восстановить VM никуда, кроме Proxmox VE - у него просто нет для этого механизма. У Vinchin процесс восстановления отвязан от источника. Бэкап хранится как платформонезависимый образ, и разворачивается на любой целевой платформе из поддерживаемого списка.</p>
+<p>Изначально я думал, в практической части этого обзора, ограничиться Proxmox VE, но в итоге я решил показать этот механизм не на паре одинаковых Proxmox-хостов, а по-настоящему кроссплатформенно и в обе стороны: сначала тестовая VM разворачивается на XCP-ng (второй Chuwi UBox), бэкапится через Vinchin и восстанавливается на домашнем Proxmox VE; затем процесс повторяется в обратную сторону - VM с Proxmox бэкапится и восстанавливается уже на XCP-ng. Это показывает общий принцип того самого платформонезависимого восстановления Vinchin. Сами шаги этого переноса - в разделе 8, пункт 10 «Сама миграция».</p>
+<h2 id="5-автоматизация-и-управление">5. Автоматизация и управление</h2>
+<p>Отдельно стоит коротко упомянуть, что Vinchin упрощает работу за счет централизованного управления заданиями резервного копирования, журналов, уведомлений, мониторинга статуса заданий и других функций управления - все это доступно из одной веб-консоли, без необходимости переключаться между отдельными инструментами под разные платформы.</p>
+<h2 id="6-что-нового-в-v90-sp3-по-сравнению-с-предыдущим-релизом">6. Что нового в V9.0 SP3 по сравнению с предыдущим релизом</h2>
+<p>В версии V9.0 SP3 добавлены и улучшены следующие возможности:</p>
+<ul>
+<li>поддержка резервного копирования и восстановления H3C UIS 6.5;</li>
+<li>поддержка ZStack Cloud на ARM-архитектуре;</li>
+<li>улучшения в процессах восстановления и проверки целостности бэкапов;</li>
+<li>оптимизация работы с NAS, файловыми копиями, Hadoop, объектным хранилищем и архивированием на ленту;</li>
+<li>улучшения в Server CDP, включая аварийное переключение (failover) и восстановление;</li>
+<li>оптимизация интерфейса, журналов, уведомлений и отображения информации о заданиях.</li>
+</ul>
+<h2 id="7-архитектура---server-node-proxy">7. Архитектура - Server, Node, Proxy</h2>
+<p>Фактически Vinchin состоит из трех компонентов (для домашней лаборатории обычно достаточно только первого):</p>
+<ul>
+<li><strong>Backup Server</strong> - центральный узел с веб-консолью, где настраиваются задания, политики хранения, репозитории и восстановление. В подавляющем большинстве домашних и малых сценариев это единственный компонент, который нужен и им можно ограничиться.</li>
+<li><strong>Backup Node</strong> - опциональный компонент для масштабирования на крупные инфраструктуры или для сценариев ROBO (Remote Office/Branch Office), когда бэкап-сервер стоит в головном офисе, а ноды - на удаленных площадках, при этом у вас единое управление.</li>
+<li><strong>Backup Proxy</strong> - компонент-«прокладка», нужен только для отдельных сценариев ускорения бэкапа на некоторых платформах; для Proxmox VE прокси не требуется.</li>
+</ul>
+<p>Для Proxmox VE Vinchin работает по общему для всех платформ принципу - безагентно: внутрь гостевой ОС каждой VM ничего не ставится. На сам хост это не распространяется - там Vinchin работает через собственный backup-плагин (детали и шаги установки - в разделе 8, пункт 4).</p>
+<pre class="phl-mermaid">flowchart LR
+    A["Vinchin Backup Server&#x3C;br/>веб-консоль, политики, репозиторий"] -->|"через backup-плагин, без гостевого агента"| B["Proxmox VE хост 1"]
+    A -->|"через backup-плагин"| C["Proxmox VE хост 2"]
+    A --> D[("Backup Repository&#x3C;br/>Local/NFS/CIFS/iSCSI/FC")]
+    A -.->|"опционально при масштабировании"| E["Backup Node"]</pre>
+<h2 id="8-установка---это-так-называемый-iso-appliance-а-не-docker-контейнер">8. Установка - это так называемый ISO-appliance, а не Docker-контейнер</h2>
+<p>Важный момент для моей self-hosting-аудитории. Vinchin не разворачивается как Docker-контейнер. Это полноценный дистрибутив-appliance - ISO-образ с интегрированной ОС (свежие версии построены на базе Rocky Linux 9.2), который устанавливается либо на физический сервер, либо разворачивается как отдельная виртуальная машина. Никакого docker-compose тут не будет, поэтому потестировать «просто так» не получится.</p>
+<p>Для этого обзора я установил Vinchin на голое железо - под него выделен отдельный мини-ПК Chuwi UBox (на базе AMD Ryzen 6600H), не входящий в основной <a href="https://prohomelab.com/posts/proxmox-cluster/">Proxmox-кластер</a>. Итоговый стенд для практической части выглядит так:</p>
+<ul>
+<li><strong>UBox №1</strong> - Vinchin Backup Server (bare metal);</li>
+<li><strong>UBox №2</strong> - XCP-ng, вторая платформа для демонстрации кроссплатформенной V2V-миграции в обе стороны (Proxmox → XCP-ng и XCP-ng → Proxmox) (bare metal);</li>
+<li><strong>домашний PVE</strong> (третий UBox, уже используется под реальные сервисы) - источник VM для бэкапа: с него снимаются задания резервного копирования (только чтение, без изменений на проде) (bare metal);</li>
+</ul>
+<p>Домашний PVE участвует и как источник бэкапа, и как цель восстановления в обратном направлении (XCP-ng → Proxmox) - но восстановление всегда создает новую VM с отдельным ID, не трогая существующие рабочие машины, так что реальным сервисам на проде это не угрожает.</p>
+<p>Весь процесс установки, подключения Proxmox VE и XCP-ng, а также саму миграцию между ними я показываю в видео на канале (ссылка в начале статьи) - шаги ниже - это текстовый конспект того же самого процесса, по шагам и с названиями конкретных пунктов меню. Названия пунктов меню могут отличаться от версии к версии - при установке стоит свериться с актуальным UI.</p>
+<p><strong>1. Установка Vinchin Backup Server с ISO</strong></p>
+<ol>
+<li>Регистрация на сайте Vinchin (имя, email, гипервизор) - на почту приходит ISO-образ; лицензионный ключ в этом случае уже есть отдельно.</li>
+<li>Запись ISO на загрузочную USB-флешку (Rufus/UltraISO).</li>
+<li>Загрузка UBox с флешки, в меню установщика выбор пункта <strong>«Install Backup &#x26; Disaster Recovery System (Server)»</strong>.</li>
+<li>Шаги мастера установки (интерфейс на базе Anaconda/Rocky Linux):
+<ul>
+<li>выбор часового пояса (<strong>Time Zone</strong>) → Done;</li>
+<li>выбор диска под установку (<strong>Installation Destination</strong>) → Done;</li>
+<li>настройка сети и имени хоста (<strong>Network &#x26; Host Name</strong>) - здесь задается статический IP;</li>
+</ul>
+</li>
+<li>После перезагрузки - вход в веб-консоль по указанному IP.</li>
+</ol>
+<div class="phl-callout" data-callout="warning">
+<div class="phl-callout-title"><span class="phl-callout-icon" aria-hidden="true"></span><span class="phl-callout-title-text">Внимание</span></div>
+<div class="phl-callout-content">
+<p>На практике пункт 2 («просто запишите ISO») оказался не таким простым, как звучит, и вот с чем я реально столкнулся. Во-первых, Rufus отказался предлагать <strong>DD Image mode</strong> для этого ISO и вместо этого сразу предупредил про <strong>отозванный загрузчик</strong> - ISO построен на Rocky Linux 9.2, а ее shim/GRUB попал в список отозванных Microsoft UEFI-загрузчиков (часть продолжающейся ротации защиты Secure Boot после уязвимости BlackLotus). Решение - отключить <strong>Secure Boot</strong> в BIOS/UEFI на целевом UBox (не на компьютере, где работает Rufus, а именно на том, куда ставится Vinchin).</p>
+<p>Во-вторых, без DD-режима Rufus предлагал только запись в <strong>ISO-режиме</strong>, где единственная доступная файловая система - <strong>(Large)FAT32</strong>. У FAT32 жесткое ограничение - <strong>файл не может быть больше 4 ГБ</strong>. Образ Vinchin (Full Installation ISO, ~17.7 ГБ) содержит файлы больше этого лимита, и Rufus в ISO-режиме их просто не помещал на флешку целиком - на выходе получался обрубленный набор данных: система грузилась (загрузчик и ядро - маленькие файлы, копировались нормально), но на экране <strong>Installation Source</strong> был виден только куцый репозиторий <code>minimal</code>, а не полноценное дерево пакетов.</p>
+<p>При попытке записать тот же ISO через <strong>balenaEtcher</strong> (побайтовая запись, минуя пересборку под FAT32) вылезло предупреждение <strong>«Missing partition table»</strong> - верный признак того, что предыдущая запись через Rufus была неполной. После отключения Secure Boot и записи через Etcher флешка стала нормально видна инсталлятору как полноценный источник пакетов.</p>
+</div>
+</div>
+<p><strong>2. Активация лицензии</strong></p>
+<ol>
+<li>При первом входе - смена пароля администратора по умолчанию. Он вам пришел на почту при регистрации на сайте.</li>
+<li>В консоли переход в раздел лицензирования, загрузка имеющегося лицензионного ключа (файл вида <code>license-*.key</code>, присланный на почту).</li>
+</ol>
+<p><strong>3. Подключение Proxmox VE к Vinchin</strong></p>
+<ol>
+<li><strong>Resources → Infrastructure → Virtual Platform</strong>.</li>
+<li>Кнопка <strong>Add</strong>.</li>
+<li>В выпадающем списке <strong>Platform</strong> выбрать <strong>Proxmox VE</strong>.</li>
+<li>В поле <strong>IP/Domain</strong> указать адрес и порт хоста Proxmox VE в формате <code>server_ip:8006</code>.</li>
+<li>Указать <strong>Username</strong> и <strong>Password</strong> администратора Proxmox VE.</li>
+<li><strong>OK</strong> - платформа появится в списке Virtual Platform List.</li>
+</ol>
+<div class="phl-callout" data-callout="warning">
+<div class="phl-callout-title"><span class="phl-callout-icon" aria-hidden="true"></span><span class="phl-callout-title-text">Внимание</span></div>
+<div class="phl-callout-content">
+<p>Vinchin-серверу нужен доступ к Proxmox VE по портам <strong>8006, 29203 и 29204</strong> - иначе платформа не добавится и бэкап не запустится. Стоит заранее проверить, что между UBox с Vinchin и Proxmox-хостом (в моем случае - домашним PVE) эти порты не блокируются <a href="https://prohomelab.com/posts/proxmox-firewall/">файрволом</a>.</p>
+</div>
+</div>
+<p><strong>4. Установка backup-плагина на хостах Proxmox VE</strong></p>
+<p>В отличие от бэкапа VMware, где Vinchin работает полностью без плагинов на хосте, для Proxmox VE вендор требует установить легкий backup-плагин прямо на хосты Proxmox - не внутрь гостевых VM, а только на сам гипервизор:</p>
+<ol>
+<li>Скачать инсталлятор плагина из консоли Vinchin.</li>
+<li>Загрузить и установить его на master-хост пула Proxmox VE (и на все slave-хосты, если это кластер, это обязательно).</li>
+<li>Убедиться, что после установки плагина хост Proxmox VE в консоли Vinchin переходит в так называемое лицензированное состояние (если лицензия по типу «Per CPU Sockets» - хост изначально показывается как Unlicensed, пока на него не выделена лицензия отдельно).</li>
+</ol>
+<p><strong>5. Настройка репозитория</strong></p>
+<ol>
+<li>Переход в раздел управления хранилищами бэкапов.</li>
+<li>Добавление репозитория - локальный диск/раздел UBox с Vinchin, либо NFS/CIFS-шара на NAS.</li>
+</ol>
+<p><strong>6. Первое задание резервного копирования</strong></p>
+<ol>
+<li><strong>VM Backup → Backup</strong>.</li>
+<li><strong>Шаг 1. Select Backup Source</strong> - выбрать хост Proxmox VE, отметить нужные VM (кнопка <strong>Sync</strong>, если свежедобавленные VM не отображаются).</li>
+<li><strong>Шаг 2. Select Backup Destination</strong> - выбрать <strong>Target Node</strong> и <strong>Target Storage</strong> (репозиторий из предыдущего пункта).</li>
+<li><strong>Шаг 3. Select Backup Strategies</strong> - расписание (<strong>Backup as scheduled</strong> либо разовый <strong>Once-off backup</strong>), способ передачи данных (LAN либо LAN-Free/SAN, если настроен).</li>
+<li><strong>Шаг 4</strong> - имя задания, проверка деталей, <strong>Submit</strong>.</li>
+<li>Задание появится на странице <strong>Monitor Center → Jobs</strong> - оттуда можно запустить вручную и следить за прогрессом в реальном времени.</li>
+</ol>
+<div class="phl-callout" data-callout="warning">
+<div class="phl-callout-title"><span class="phl-callout-icon" aria-hidden="true"></span><span class="phl-callout-title-text">Внимание</span></div>
+<div class="phl-callout-content">
+<p>Rocky Linux 9.2, на которой построены свежие версии Vinchin, требует поддержки процессором набора инструкций x86-64-v2. Ryzen 6600H - современный Zen3+ чип, тут проблем нет, но на сильно древнем железе стоит заранее свериться с LiveCD-проверкой, которую предоставляет сам Vinchin.</p>
+</div>
+</div>
+<p>Ссылки на официальный хелп-центр Vinchin:
+<a href="https://helpcenter.vinchin.com/docs/installation.html">Installation</a>,
+<a href="https://helpcenter.vinchin.com/docs/backup/virtualization-backup/proxmox-backup-restore.html">Proxmox VE Backup &#x26; Restore</a>, <a href="https://helpcenter.vinchin.com/docs/backup/virtualization-backup/proxmox-backup-restore/connect-proxmox-to-vinchin.html">Connect Proxmox VE to Vinchin</a>, <a href="https://helpcenter.vinchin.com/docs/backup/virtualization-backup/proxmox-backup-restore/install-proxmox-backup-plugins.html">Install Proxmox VE Backup Plugins</a>, <a href="https://helpcenter.vinchin.com/docs/backup/virtualization-backup/proxmox-backup-restore/backup-proxmox-vms.html">Backup Proxmox VE VMs</a>.</p>
+<p><strong>7. Установка XCP-ng на UBox №2</strong></p>
+<p>Здесь все гораздо проще, чем в истории с oVirt/RHV, - установка с помощью одного ISO-образа, как у Proxmox VE:</p>
+<ol>
+<li>Скачиваем актуальный стабильный ISO (на момент подготовки обзора - 8.3, LTS-ветка) с <a href="https://xcp-ng.org/#easy-to-install">официальной страницы загрузки</a> или с <a href="https://mirrors.xcp-ng.org/isos/8.3/">зеркал</a>.</li>
+<li>Записываем образ на USB-флешку.</li>
+<li>Загружаем UBox №2 с флешки и выбираем пункт <strong>Install XCP-ng</strong>. Важно сразу определиться с режимом <strong>BIOS</strong> либо <strong>UEFI</strong> - после установки сменить его нельзя, иначе система может перестать загружаться.</li>
+<li>Проходим все обычные этапы установки: раскладка клавиатуры → принять <strong>EULA</strong> → выбор диска под установку (нужен отдельный физический диск, dual-boot не поддерживается) → пароль root → сетевые настройки (интерфейс, DHCP либо статический IP, hostname, DNS) → часовой пояс и настройка NTP.</li>
+<li>После установки системы и перезагрузки в консоли будет отображен IP-адрес хоста. Переходим по нему в браузере (<code>https://&#x3C;IP-UBox2></code>) - откроется встроенный <strong>XO Lite</strong>, базовый веб-интерфейс управления, доступный сразу после установки без дополнительной настройки.</li>
+</ol>
+<div class="phl-callout" data-callout="note">
+<div class="phl-callout-title"><span class="phl-callout-icon" aria-hidden="true"></span><span class="phl-callout-title-text">Заметка</span></div>
+<div class="phl-callout-content">
+<p>Для базового сценария (создать тестовую VM, подключить Vinchin) хватает встроенного XO Lite. Полноценный <strong>Xen Orchestra</strong> (единая консоль для нескольких хостов/пулов, встроенный собственный backup-инструмент) - отдельная надстройка, разворачивается по кнопке <strong>Deploy XOA</strong> прямо из XO Lite либо собирается «from sources» (бесплатно); для данного обзора не обязательна, так как Vinchin подключается напрямую к XAPI хоста XCP-ng, в обход Xen Orchestra, но в видео используется именно XOA.</p>
+</div>
+</div>
+<p><strong>8. Установка backup-плагина на хосте XCP-ng</strong></p>
+<p>Так же, как и с Proxmox VE, для XCP-ng Vinchin тоже требует легкий backup-плагин на самом хосте (dom0) - только пакет здесь другого формата, <code>.rpm</code>, а не <code>.deb</code> (XCP-ng построен на CentOS-совместимой базе):</p>
+<ol>
+<li>На странице логина веб-консоли Vinchin нажать <strong>Download Backup Plugin</strong>.</li>
+<li><strong>Type</strong> → VM Backup Plugin, <strong>Platform</strong> → <strong>XCP-ng</strong>, <strong>Version</strong> → точная версия вашего XCP-ng (в этом обзоре - 8.3). Скачается файл в формате <code>.rpm</code>.</li>
+<li>Через WinSCP (или любой SCP/SFTP-клиент) загрузить <code>.rpm</code> на хост XCP-ng - логин <code>root</code>, пароль от XCP-ng.</li>
+<li>Зайти в консоль хоста (через встроенную консоль XO Lite/XOA либо по SSH напрямую) и выполнить:
+<div class="expressive-code"><link rel="stylesheet" href="https://prohomelab.com/_astro/ec.otfqh.css"><figure class="frame"><figcaption class="header"></figcaption><pre data-language="plaintext"><code><div class="ec-line"><div class="code"><span style="--0:#24292e;--1:#e1e4e8">rpm -i vxe-backup-agent-xxx.xe.x86_64.rpm</span></div></div></code></pre><div class="copy"><div aria-live="polite"></div><button title="Copy to clipboard" data-copied="Copied!" data-code="rpm -i vxe-backup-agent-xxx.xe.x86_64.rpm"><div></div></button></div></figure></div>
+где <code>xxx</code> - реальное имя файла (удобнее всего подставлять через Tab-автодополнение, а не печатать вручную).</li>
+<li>Если у вас пул из нескольких хостов - плагин нужно поставить на <strong>каждый</strong> хост, включая master, иначе бэкап будет работать только для VM на том хосте, где плагин установлен.</li>
+</ol>
+<div class="phl-callout" data-callout="warning">
+<div class="phl-callout-title"><span class="phl-callout-icon" aria-hidden="true"></span><span class="phl-callout-title-text">Внимание</span></div>
+<div class="phl-callout-content">
+<p>Плагин нельзя оставлять удаленным надолго ни на Proxmox, ни на XCP-ng - пока он не установлен (или отсутствует после удаления без немедленной переустановки), все задания резервного копирования для VM на этом хосте будут проваливаться с ошибкой.</p>
+</div>
+</div>
+<p>Источники: <a href="https://helpcenter.vinchin.com/docs/backup/virtualization-backup/xcp-ng-backup-restore/install-xcp-ng-backup-plugins.html">Install XCP-ng Backup Plugins - Vinchin Help Center</a>, <a href="https://www.vinchin.com/knowledge-base/how-to-install-backup-plugin-for-xcp-ng.html">How to install backup plugin for XCP-ng?</a></p>
+<p><strong>9. Подключение XCP-ng к Vinchin</strong></p>
+<p>Точно так же, как и с Proxmox VE (см. пункт 3 выше):</p>
+<ol>
+<li><strong>Resources → Infrastructure → Virtual Platform → Add</strong>.</li>
+<li>В списке <strong>Platform</strong> выбрать <strong>XCP-ng</strong>.</li>
+<li><strong>IP/Domain</strong> - адрес хоста XCP-ng (UBox №2).</li>
+<li><strong>Username / Password</strong> - root и пароль, заданные при установке.</li>
+<li><strong>OK</strong> - платформа появится в списке рядом с Proxmox VE.</li>
+</ol>
+<p><strong>10. Сама миграция: перенос VM между Proxmox и XCP-ng в обе стороны</strong></p>
+<p>Вот та самая практическая часть, которую я обещал выше по тексту, - показываю сам процесс переноса, а не только установку компонентов. У Vinchin это делается не отдельным «мастером миграции», а через обычную функцию восстановления - просто на одном из шагов мастера нужно явно переключиться на <strong>Cross Platform Restore</strong>, а не оставлять восстановление на исходную платформу по умолчанию.</p>
+<p><em>Proxmox → XCP-ng:</em></p>
+<ol>
+<li>Создать тестовую VM на домашнем Proxmox VE и включить ее в задание бэкапа (см. пункт 6 выше), дождаться завершения.</li>
+<li><strong>VM Backup → Restore</strong>.</li>
+<li><strong>Шаг 1. Select Restore Point</strong> - выбрать нужную точку восстановления этой VM.</li>
+<li><strong>Шаг 2</strong> - здесь важно явно выбрать тип восстановления <strong>Cross Platform Restore</strong> (а не Instant Restore, который лишь временно и виртуально поднимает VM прямо из репозитория). В качестве цели восстановления указать хост <strong>XCP-ng</strong> вместо исходного Proxmox.</li>
+<li><strong>Шаг 3. Restore strategies</strong> - для теста можно оставить настройки по умолчанию и просто нажать Next.</li>
+<li><strong>Шаг 4. Submit</strong> - запуск задания. По завершении VM появится уже на XCP-ng.</li>
+</ol>
+<p><em>XCP-ng → Proxmox (обратное направление):</em></p>
+<ol>
+<li>Создать тестовую VM на XCP-ng, включить XCP-ng-хост в отдельное задание бэкапа (аналогично тому, как это делалось для Proxmox) и дождаться выполнения.</li>
+<li><strong>VM Backup → Restore</strong>, выбрать точку восстановления VM с XCP-ng.</li>
+<li>Так же выбрать <strong>Cross Platform Restore</strong>, в качестве цели восстановления - домашний <strong>Proxmox VE</strong>.</li>
+<li><strong>Restore strategies</strong> - по умолчанию.</li>
+<li><strong>Submit</strong> - VM появится на Proxmox как новая машина с отдельным ID, не трогая существующие рабочие VM.</li>
+</ol>
+<div class="phl-callout" data-callout="note">
+<div class="phl-callout-title"><span class="phl-callout-icon" aria-hidden="true"></span><span class="phl-callout-title-text">Заметка</span></div>
+<div class="phl-callout-content">
+<p>Разница между Instant Restore и Cross Platform Restore принципиальна, и в логе задания это хорошо видно: при Instant Restore в логе фигурирует что-то вроде «has cached data '36 MB'» при исходном объеме VM в десятки гигабайт - это означает, что данные физически остаются в репозитории Vinchin, а на целевой платформе лежит лишь тонкая «заглушка», которая подтягивает данные по сети на лету. Для полноценной, окончательной миграции (а не временного аварийного поднятия) нужен именно Cross Platform Restore - он копирует данные полностью.</p>
+</div>
+</div>
+<p>Ссылки на официальные пошаговые гайды Vinchin</p>
+<ul>
+<li><a href="https://www.vinchin.com/vinchin-help-tutorials/vinchin-proxmox-to-xcp-ng.html">How to Migrate VM from Proxmox to XCP-ng</a>,</li>
+<li><a href="https://www.vinchin.com/vinchin-help-tutorials/vinchin-xcp-ng-to-proxmox.html">How to Migrate VM from XCP-ng to Proxmox</a>.</li>
+</ul>
+<h2 id="9-системные-требования">9. Системные требования</h2>
+<p>Официальные рекомендации Vinchin ориентированы на продакшн-нагрузки и выглядят избыточно для домашней лаборатории:</p>
+<table>
+<thead>
+<tr>
+<th>Компонент</th>
+<th>Рекомендация для production</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>CPU</td>
+<td>2× Intel Xeon E5 (2.5 ГГц, 4 ядра/8 потоков и выше)</td>
+</tr>
+<tr>
+<td>RAM</td>
+<td>от 32 ГБ</td>
+</tr>
+<tr>
+<td>Сеть</td>
+<td>2× 10 Gbps RJ45 или выше</td>
+</tr>
+<tr>
+<td>Диск под ОС</td>
+<td>2× 100 ГБ SSD</td>
+</tr>
+<tr>
+<td>Место под репозиторий</td>
+<td>~150% от объема защищаемых данных</td>
+</tr>
+</tbody>
+</table>
+<p>Для теста или стандартного homelab-сценария (несколько VM, гигабитная или 2,5 гбит сеть) это, конечно, избыточно - Backup Server прекрасно ставится и на компактный мини-ПК вроде Chuwi UBox, а сеть и диск под репозиторий подбираются под реальный объем данных, а не под цифры из enterprise-гайда. Но стоит понимать, что это уже не «контейнер на 200 МБ RAM», а полноценная отдельная система, которая сама по себе отъедает заметные ресурсы железа.</p>
+<h2 id="10-редакции-и-вопросы-лицензий">10. Редакции и вопросы лицензий</h2>
+<p>У Vinchin три редакции, и лицензия продается либо как единоразовая (Perpetual, «купил - владеешь навсегда», привязана к числу физических CPU-сокетов на целевых хостах), либо как подписка от 1 года до 3 лет:</p>
+<ul>
+<li><strong>Free Edition</strong> - бесплатно и навсегда защищает до <strong>3 виртуальных машин</strong>. Поддерживает базовый набор: безагентный бэкап, сжатие, гибкое расписание, разные типы хранилищ репозитория (локальный диск, NFS, CIFS, iSCSI, Fibre Channel). Обновления, техподдержка и часть продвинутых функций в Free недоступны, но для кого-то, в домашнем сценарии этого будет достаточно.</li>
+<li><strong>Standard Edition</strong> - для SMB-инфраструктуры, добавляет более продвинутые функции резервного копирования и восстановления, включает техподдержку 5×12.</li>
+<li><strong>Enterprise Edition</strong> - для крупных и сложных инфраструктур, максимум функциональности, также 5×12 поддержка «из коробки» (7×24 - по отдельному запросу).</li>
+</ul>
+<p>Если есть офсайт-копия (например, второй Vinchin-сервер для offsite-копий), Vinchin выдает под него отдельную бесплатную Offsite Copy License того же типа и срока действия, что и лицензия основного сервера - доплачивать за второй инстанс под чистый offsite-copy не нужно.</p>
+<h2 id="11-поддержка-proxmox-ve">11. Поддержка Proxmox VE</h2>
+<p>Proxmox VE появился в списке поддерживаемых платформ с версии Vinchin 7.2 (конец 2023 года), актуальная линейка (v9.x) поддерживает версии Proxmox VE 7.2-9.1 (точный перечень сборок смотрите в <a href="https://www.vinchin.com/vm-backup/vm-backup-compatibility-matrix.html">матрице совместимости Vinchin</a>). Из документации и help-центра Vinchin по Proxmox можно выделить следующий функционал:</p>
+<ul>
+<li><strong>Безагентный бэкап</strong> - ничего не устанавливается внутрь гостевой ОС каждой VM (нюанс с backup-плагином на самом хосте - см. раздел 7 и раздел 8, пункт 4).</li>
+<li><strong>Changed Block Tracking (CBT)</strong> - ускорение инкрементальных бэкапов за счет отслеживания измененных блоков (в терминологии Vinchin для не-VMware платформ это называется <strong>SpeedKit</strong>).</li>
+<li><strong>Forever-incremental backup</strong> - после первого полного бэкапа все последующие задания снимают только изменения, полный бэкап заново не гоняется, что сильно экономит время и деньги.</li>
+<li><strong>LAN-Free backup</strong> - при наличии SAN (FC/iSCSI/NFS) данные можно передавать в обход production сети, снижая нагрузку на нее во время бэкапа.</li>
+<li><strong>Гибкое расписание и retention-политики</strong>, включая GFS (grandfather-father-son) для долгосрочного хранения контрольных точек по неделям/месяцам/годам.</li>
+<li><strong>Дедупликация, сжатие и BitDetector</strong> - комбинация из трех механизмов снижения объема хранимых данных: дедупликация и BitDetector ищут повторяющиеся блоки, swap-файлы, промежутки разделов и незанятое место, оставляя в репозитории только реально уникальные данные, а сжатие дополнительно ужимает то, что осталось.</li>
+<li><strong>Полное восстановление и восстановление отдельных файлов</strong>, Instant VM Recovery для минимизации простоя.</li>
+<li><strong>V2V-миграция</strong> - восстановление снятого с Proxmox бэкапа сразу на другую платформу (например, на zVirt или РЕД Виртуализацию) без промежуточных конвертаций.</li>
+</ul>
+<p>Лицензирование под Proxmox привязывается к хостам: в веб-консоли отдельно «лицензируются» хосты нужного кластера Proxmox VE, после чего для VM на этих хостах становятся доступны задания резервного копирования.</p>
+<div class="phl-callout" data-callout="note">
+<div class="phl-callout-title"><span class="phl-callout-icon" aria-hidden="true"></span><span class="phl-callout-title-text">Заметка</span></div>
+<div class="phl-callout-content">
+<p>Важно не путать бэкап VM с бэкапом самого хоста Proxmox. Vinchin (как и PBS) защищает виртуальные машины, работающие на PVE, а не гипервизор целиком - полноценного образа хоста со всей конфигурацией кластера и storage-слоем (LVM/ZFS) он не снимает. Для защиты самой конфигурации PVE у вендора описан только файловый бэкап каталогов вроде <code>/etc/pve</code>. Поэтому «перенос хоста на новое железо» на практике реализуется не как перенос образа гипервизора, а как связка «чистая установка Proxmox VE на новом хосте + восстановление VM через Vinchin».</p>
+</div>
+</div>
+<h3 id="бэкап-физических-серверов-в-тч-windows---отдельный-механизм">Бэкап физических серверов (в т.ч. Windows) - отдельный механизм</h3>
+<p>Все описанное выше - бэкап на уровне гипервизора (раздел 7). Но у Vinchin есть и второй, принципиально другой механизм - <strong>бэкап физических серверов</strong> (Windows и Linux), который работает через установку легкого агента прямо в защищаемую систему, как в классических корпоративных бэкап-решениях.</p>
+<p>Для домашней лаборатории это отдельный, самостоятельный кейс. Если помимо виртуалок на Proxmox есть, например, отдельный физический ПК или ноутбук под Windows, Vinchin может защищать и его при установке соответствующего агента. Показываю сам процесс по документации вендора (видео про эту часть я не снимал):</p>
+<p><strong>1. Установка агента на Windows-машину</strong></p>
+<ol>
+<li>На странице логина веб-консоли Vinchin нажать <strong>Download Backup Plugin</strong> (либо, уже находясь в консоли: <strong>Resources → Infrastructure → Agents → Add</strong>).</li>
+<li>Выбрать тип агента - для полного бэкапа ОС нужен обычный <strong>Backup Agent</strong> (не Database Backup Agent - тот отдельный, для СУБД), ОС - <strong>Windows</strong>. Скачается <code>.exe</code>-инсталлятор.</li>
+<li>Запустить инсталлятор на защищаемой машине <strong>от имени администратора</strong>.</li>
+<li>Выбрать режим подключения: <strong>Connection mode 1</strong> (агент ставится сам по себе, потом его нужно вручную добавить в консоли Vinchin) либо <strong>Connection mode 2</strong> (сразу при установке агент сам регистрируется на Vinchin-сервере - для этого при установке нужно указать адрес сервера).</li>
+<li>После установки агент появится на странице <strong>Resources → Infrastructure → Agents</strong> в консоли Vinchin.</li>
+</ol>
+<p><strong>2. Создание задания бэкапа физического сервера</strong></p>
+<ol>
+<li><strong>Physical Backup → Server Backup → Backup</strong>.</li>
+<li><strong>Шаг 1</strong> - в дереве Group выбрать нужный хост (Windows-агент из предыдущего шага); можно выборочно исключить отдельные разделы/диски - по умолчанию для Windows включаются системный диск, EFI-раздел и Microsoft Reserved Partition.</li>
+<li><strong>Шаг 2</strong> - выбрать репозиторий назначения (тот же, что настроен для VM-бэкапов, либо отдельный).</li>
+<li><strong>Шаг 3</strong> - расписание и стратегия бэкапа.</li>
+<li><strong>Шаг 4</strong> - имя задания, <strong>Submit</strong>.</li>
+</ol>
+<p>Восстановление такого бэкапа устроено так же, как P2V-конвертация, о которой шла речь в разделе про миграцию, - то есть при желании физическую Windows-машину можно не только забэкапить, но и поднять как виртуалку на Proxmox или XCP-ng.</p>
+<p>Источники: <a href="https://helpcenter.vinchin.com/docs/resources/infrastructure/agent-client/agent-deployment.html">Agents Deployment - Vinchin Help Center</a>, <a href="https://helpcenter.vinchin.com/docs/server-backup-restore/server-backup.html">Server Backup - Vinchin Help Center</a>, <a href="https://www.vinchin.com/vinchin-help-tutorials/vinchin-windows-operating-system-backup.html">How to Backup Windows Operating System with Vinchin Backup &#x26; Recovery?</a></p>
+<h2 id="12-функции-которые-выделяют-vinchin-на-общем-фоне">12. Функции, которые выделяют Vinchin на общем фоне</h2>
+<p>Помимо базового бэкапа/восстановления, у Vinchin есть набор функций, которые в PBS реализованы либо частично, либо не реализованы вовсе (потому что PBS сознательно делает акцент на простоту - это литературное описание миссии PBS, не обижайтесь фанаты PBS):</p>
+<ul>
+<li><strong>AES-256 шифрование</strong> бэкапов в репозитории.</li>
+<li><strong>Anti-ransomware / Malware Scan</strong> (с версии v9.0) - автоматическое сканирование резервных копий на вредоносное ПО перед восстановлением, с интеграцией антивирусного движка Kaspersky.</li>
+<li><strong>WORM-защита</strong> и проверка целостности бэкапов (Backup Data Integrity Check) - на случай, если нужна неизменяемость копий для соответствия требованиям хранения.</li>
+<li><strong>DR Lab</strong> - встроенная песочница для проверки аварийного восстановления без влияния на production: можно поднять VM из бэкапа в изолированной среде и убедиться, что восстановление прошло без приключений.</li>
+<li><strong>Server CDP (Continuous Data Protection)</strong> - непрерывная защита данных с возможностью аварийного переключения (failover), доработанная в V9.0 SP3.</li>
+<li><strong>Any-to-Any Migration</strong> - миграция VM между практически любыми поддерживаемыми платформами: V2V, P2V, C2C и другие комбинации.</li>
+<li><strong>Резервное копирование Kubernetes</strong> - если в лаборатории помимо VM крутится еще и k8s/k3s-кластер, это тоже можно закрыть тем же инструментом (чем <a href="https://prohomelab.com/posts/docker-podman-kubernetes/">Kubernetes отличается от Docker и Podman</a>, я разбирал отдельно).</li>
+</ul>
+<h2 id="13-плюсы-и-минусы-vinchin-для-домашней-лаборатории">13. Плюсы и минусы Vinchin для домашней лаборатории</h2>
+<p><strong>Плюсы:</strong></p>
+<ul>
+<li>Free Edition бесплатна навсегда, без урезанного триала - просто лимит в 3 VM.</li>
+<li>Поддержка Proxmox VE официальная и активно развивается.</li>
+<li>Один инструмент на смешанную и переходную инфраструктуру - не нужно тащить отдельный бэкап-стек под каждую платформу, включая российские zVirt/РЕД/ROSA/HOSTVM.</li>
+<li>DR Lab, CDP и malware-скан - функции, которые в open source мире обычно приходится собирать вручную из нескольких инструментов.</li>
+<li>V2V-миграция полезна, если вы вообще склонны экспериментировать с разными гипервизорами (что для homelab частая история) или переходите с одной платформы на другую.</li>
+</ul>
+<p><strong>Минусы:</strong></p>
+<ul>
+<li>Это не Docker-сервис - отдельная машина (VM или, как в этом обзоре, отдельное физическое железо) и еще одна ОС на обслуживании (обновления, патчи безопасности).</li>
+<li>Нет поддержки LXC-контейнеров - а в Proxmox контейнеры используются очень часто.</li>
+<li>Лимит в 3 VM на Free Edition быстро упирается в потолок даже в домашней лаборатории.</li>
+<li>Меньше независимых, именно пользовательских данных о реальной производительности и коэффициентах дедупликации по сравнению с PBS.</li>
+<li>Ядро продукта нацелено на enterprise-сценарии - часть интерфейса и терминологии (SAN, HBA, Backup Node для ROBO) явно избыточна для одиночного Proxmox-хоста.</li>
+</ul>
+<h2 id="14-итог">14. Итог</h2>
+<p>Если у вас чистый Proxmox VE и ничего больше - Proxmox Backup Server всегда будет лучшим выбором: бесплатно, без ограничений, глубже интегрирован, умеет бэкапить LXC-контейнеры, которых у типичного homelab-пользователя как правило даже больше, чем полноценных VM.</p>
+<p>На Vinchin имеет смысл смотреть, если выполняется хотя бы одно из условий:</p>
+<ul>
+<li>у вас реально смешанная инфраструктура на нескольких платформах виртуализации одновременно;</li>
+<li>планируется переход с одной платформы на другую (в том числе на отечественные решения - zVirt, РЕД, ROSA, HOSTVM) и хочется делать это штатным V2V-инструментом, а не руками;</li>
+<li>три VM с запасом покрывают ваш критичный периметр, и вам не хочется поднимать отдельный PBS ради них;</li>
+<li>интересны готовые DR/CDP-функции (тестовое восстановление в изолированной среде, скан на вредонос, непрерывная защита) без сборки этого своими руками.</li>
+</ul>
+<p>Во всех остальных случаях для Proxmox-лаборатории PBS остается основным инструментом.</p>]]></content:encoded>
+    </item>
+    <item>
+      <title>Proxmox Backup Server 4.2.0 - установка, настройка и резервное копирование Proxmox VE</title>
+      <link>https://prohomelab.com/posts/proxmox-backup-server-4-2-installation-guide/</link>
+      <guid isPermaLink="true">https://prohomelab.com/posts/proxmox-backup-server-4-2-installation-guide/</guid>
+      <pubDate>Sun, 31 May 2026 00:00:00 GMT</pubDate>
+      <dc:creator>Stilicho2011</dc:creator>
+      <category>Backup</category>
+      <category>Homelab</category>
+      <category>Proxmox</category>
+      <category>PBS</category>
+      <category>Backup</category>
+      <description>Полная инструкция по установке и настройке Proxmox Backup Server 4.2.0 для создания надежной системы резервного копирования виртуальных машин и контейнеров Proxmox VE.</description>
+      <content:encoded><![CDATA[<h2 id="предисловие">Предисловие</h2>
+<p>Откровенно говоря, я не планировал ни снимать новое видео про Proxmox Backup Server, ни писать полноценную статью. Но меня угораздило быстро обновить Proxmox VE до новой версии ядра 7.0.0.3.</p>
+<p>В результате система перестала загружаться и стабильно уходила в kernel panic с неприятным розовым экраном. Откат на предыдущую версию ядра в моем случае не сработал.</p>
+<p>Поиск на официальном форуме Proxmox показал, что проблема не единичная, а носит массовый характер. В итоге мне пришлось переустановить ноду с нуля.</p>
+<p>Для обычного пользователя это могло бы означать потерю всей информации, хранящейся в виртуальных машинах или LXC-контейнерах. Однако я использую Proxmox Backup Server, а бэкапы хранятся на NAS, поэтому отделался, можно сказать, легким испугом.</p>
+<p>Мне пришлось заново развернуть ноду, установить PBS, подключить старый datastore и восстановить все из бэкапов.</p>
+<p>После этого я поделился ситуацией в Telegram-канале, предупредил о проблемах свежей сборки ядра Proxmox VE и напомнил о важности резервного копирования. В ответ мне предложили <del>пойти кое-куда</del> записать свежий обзорный ролик о восстановлении ноды.</p>
+<p>Хотя у меня на канале уже есть видео про PBS, оно по меркам индустрии уже заметно устарело. Поэтому я решил обновить материал.</p>
+<p>В этой статье я не просто разберу настройку Proxmox Backup Server, но и покажу свой реальный сценарий: создание двух datastore - для «горячих» и «холодных» бэкапов.</p>
+<hr>
+<h2 id="что-нового-в-proxmox-backup-server-42">Что нового в Proxmox Backup Server 4.2</h2>
+<p>Резервное копирование в <a href="https://prohomelab.com/posts/homelabbing/">homelab</a> удобно выносить на специализированный инструмент. Proxmox Backup Server (PBS) делает инкрементальные бэкапы виртуальных машин, LXC-контейнеров и физических серверов с клиентской и серверной дедупликацией и сжатием, а в 4-й ветке заметно обновился:</p>
+<ul>
+<li>поддержка S3-совместимых хранилищ в качестве бэкенда;</li>
+<li>улучшенные задачи синхронизации (включая Push-направление);</li>
+<li>расширенная работа с namespace и datastore;</li>
+<li>обновление базовой системы до Debian 13.</li>
+</ul>
+<p>Ниже мы установим Proxmox Backup Server 4.2, подготовим локальный и сетевой datastore, подключим их к Proxmox VE и настроим цикл жизни копий.</p>
+<hr>
+<h2 id="что-такое-datastore-в-proxmox-backup-server">Что такое Datastore в Proxmox Backup Server</h2>
+<p>Datastore в Proxmox Backup Server (PBS) - это основное хранилище резервных копий: каталог или логический раздел, где лежат сами данные, индексы, метаданные и информация о дедупликации.</p>
+<h3 id="что-находится-внутри-datastore">Что находится внутри Datastore</h3>
+<p>Если при создании Datastore указать путь <code>/mnt/backup/pbs-datastore</code>, PBS развернет внутри следующую структуру:</p>
+<div class="expressive-code"><link rel="stylesheet" href="https://prohomelab.com/_astro/ec.otfqh.css"><figure class="frame"><figcaption class="header"></figcaption><pre data-language="text"><code><div class="ec-line"><div class="code"><span style="--0:#24292e;--1:#e1e4e8">pbs-datastore/</span></div></div><div class="ec-line"><div class="code"><span style="--0:#24292e;--1:#e1e4e8">├── .chunks/</span></div></div><div class="ec-line"><div class="code"><span style="--0:#24292e;--1:#e1e4e8">├── vm/</span></div></div><div class="ec-line"><div class="code"><span style="--0:#24292e;--1:#e1e4e8">├── ct/</span></div></div><div class="ec-line"><div class="code"><span style="--0:#24292e;--1:#e1e4e8">├── host/</span></div></div><div class="ec-line"><div class="code"><span style="--0:#24292e;--1:#e1e4e8">└── .lock</span></div></div></code></pre><div class="copy"><div aria-live="polite"></div><button title="Copy to clipboard" data-copied="Copied!" data-code="pbs-datastore/├── .chunks/├── vm/├── ct/├── host/└── .lock"><div></div></button></div></figure></div>
+<p>Внутри хранятся резервные копии виртуальных машин, LXC-контейнеров и физических хостов (через PBS Client), а также дедуплицированные чанки данных, индексы и метаданные.</p>
+<h3 id="как-работает-дедупликация">Как работает дедупликация</h3>
+<p>PBS разбивает данные на небольшие блоки (чанки) и сохраняет только новые или изменившиеся фрагменты. Например, первый бэкап виртуальной машины занимает 100 ГБ, на следующий день изменились только 2 ГБ - PBS допишет только новые чанки на 2 ГБ, хотя в списке снимков оба бэкапа будут выглядеть как полные.</p>
+<h3 id="несколько-datastore-на-одном-pbs">Несколько Datastore на одном PBS</h3>
+<p>На одном сервере PBS можно завести несколько Datastore под разные задачи - например, <code>fast-backup</code> на локальном SSD и <code>archive</code> на HDD или NAS. У каждого Datastore свои политики хранения (Prune), проверки целостности (Verify), синхронизация (Sync), права доступа и ограничения скорости.</p>
+<p>Главное правило эксплуатации - <strong>не менять и не удалять файлы внутри каталога Datastore вручную</strong>. Удаление старых снимков делается только через Prune, для регулярной проверки блоков используется Verify, а оптимальной файловой системой для локального пула остается ZFS (или надежный ext4/xfs).</p>
+<p>В видео я создаю два datastore:</p>
+<ul>
+<li><code>lenovo</code> - для быстрых ежедневных копий;</li>
+<li><code>truenas</code> - для долгосрочного хранения на NAS TrueNAS.</li>
+</ul>
+<h2 id="системные-требования">Системные требования</h2>
+<p>Перед началом установки Proxmox Backup Server 4.2 нужно подготовить отдельный сервер или виртуальную машину.</p>
+<p>Сейчас в зарубежном сегменте YouTube популярно ставить PBS в LXC-контейнер. Мне этот подход не нравится: такая установка требует привилегированного контейнера и добавляет возни с пробросом дисков. В то же время обычная виртуальная машина (если нет отдельного мини-ПК) заметных накладных расходов в homelab не дает - сам PBS довольно нетребователен к ресурсам.</p>
+<h3 id="минимальные-требования">Минимальные требования</h3>
+<ul>
+<li>64-битный процессор (x86-64 / AMD64; аппаратная виртуализация не требуется)</li>
+<li>2 ядра CPU</li>
+<li>2 ГБ оперативной памяти</li>
+<li>8 ГБ дискового пространства для системы</li>
+<li>Отдельный диск или раздел для хранения резервных копий</li>
+<li>Сетевое подключение со скоростью от 1 Гбит/с</li>
+</ul>
+<h3 id="рекомендуемые-требования">Рекомендуемые требования</h3>
+<ul>
+<li>4 и более ядер CPU</li>
+<li>8-16 ГБ оперативной памяти (в продакшене обычно закладывают от 4 ГБ на ОС и минимум по 1 ГБ на каждый ТБ хранилища)</li>
+<li>SSD для системного раздела</li>
+<li>Отдельный SSD или HDD-массив для хранения резервных копий (желательно ZFS)</li>
+<li>Сеть 2.5 Гбит/с или выше при большом объеме виртуальных машин</li>
+</ul>
+<p>Найти новое железо, которое вписывается только в минимальные требования, в 2026 году уже сложно. Но для дома этих ресурсов хватает с запасом: основная нагрузка на CPU и диск ложится только в те короткие окна, когда идут сами бэкапы и проверка чанков, то есть обычно раз в сутки.</p>
+<h3 id="тестовый-стенд">Тестовый стенд</h3>
+<p>В рамках этой статьи и видео Proxmox Backup Server 4.2 установлен на Lenovo ThinkCentre M720q со следующими параметрами:</p>
+<table>
+<thead>
+<tr>
+<th>Параметр</th>
+<th>Значение</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>CPU</td>
+<td>Intel Core i5-8400T</td>
+</tr>
+<tr>
+<td>RAM</td>
+<td>16 ГБ</td>
+</tr>
+<tr>
+<td>Системный диск</td>
+<td>256 ГБ NVMe</td>
+</tr>
+<tr>
+<td>Диск для бэкапов</td>
+<td>512 ГБ SSD</td>
+</tr>
+<tr>
+<td>Сеть</td>
+<td>1 Гбит/с</td>
+</tr>
+</tbody>
+</table>
+<p>Такой конфигурации для домашней лаборатории более чем достаточно.</p>
+<div class="phl-callout" data-callout="note">
+<div class="phl-callout-title"><span class="phl-callout-icon" aria-hidden="true"></span><span class="phl-callout-title-text">Заметка</span></div>
+<div class="phl-callout-content">
+<p>Рекомендуется использовать отдельный диск или пул ZFS для хранения резервных копий. Это защитит бэкапы при сбое системного диска и позволит эффективно работать встроенной дедупликации.</p>
+</div>
+</div>
+<h2 id="установка-proxmox-backup-server">Установка Proxmox Backup Server</h2>
+<p>Установка PBS каких-то затруднений вызвать не должна, установочный интерфейс идентичен PVE.</p>
+<p><img alt="Экран установщика Proxmox Backup Server 4.2" loading="lazy" decoding="async" width="1691" height="946" src="https://prohomelab.com/_astro/0.BSNR-NeB_TLrTi.webp"></p>
+<p>Вы соглашаетесь с лицензионным соглашением.</p>
+<p><img alt="Лицензионное соглашение при установке Proxmox Backup Server" loading="lazy" decoding="async" width="1731" height="959" src="https://prohomelab.com/_astro/1.G2mJfY6h_7a1da.webp"></p>
+<p>Выбираете диск или массив, куда будет установлена операционная система, а также файловую систему.</p>
+<p><img alt="Выбор диска и файловой системы при установке Proxmox Backup Server" loading="lazy" decoding="async" width="1706" height="950" src="https://prohomelab.com/_astro/2.D2Mw8QDX_29p7fe.webp"></p>
+<p>Задаем пароль пользователя <code>root</code>, а также указываем адрес почты, куда система будет присылать уведомления. Обратите внимание, что просто указать почту недостаточно - позже нужно будет прописать настройки SMTP вашего почтового провайдера.</p>
+<p><img alt="Задание пароля root и адреса электронной почты при установке PBS" loading="lazy" decoding="async" width="1689" height="944" src="https://prohomelab.com/_astro/4.Di72CKcr_NQd8k.webp"></p>
+<p>Далее выбираете основной сетевой интерфейс (если их больше одного), имя хоста (я позже всегда ставлю нормальный <a href="https://prohomelab.com/posts/ssl-termination-in-proxmox/">SSL-сертификат от Let's Encrypt</a>) и сетевые настройки для хоста и шлюза.</p>
+<p><img alt="Настройка сетевого интерфейса при установке Proxmox Backup Server" loading="lazy" decoding="async" width="1689" height="940" src="https://prohomelab.com/_astro/5.vh_TybHt_1zsBby.webp"></p>
+<h2 id="первоначальная-настройка">Первоначальная настройка</h2>
+<p>Нас встречает интерфейс, очень похожий на PVE, что логично - унификация здесь сильно упрощает жизнь.
+Первым делом идем в раздел <strong>Administration > Repositories</strong>,</p>
+<p><img alt="Раздел Administration - Repositories в веб-интерфейсе PBS" loading="lazy" decoding="async" width="2027" height="780" src="https://prohomelab.com/_astro/6.BGOjxCR7_J166J.webp"></p>
+<p>подключаем бесплатный репозиторий <code>no-subscription</code> и отключаем платные репозитории.</p>
+<p><img alt="Подключение бесплатного репозитория и отключение платного в PBS" loading="lazy" decoding="async" width="1720" height="1025" src="https://prohomelab.com/_astro/7.B0eDZPDQ_Z1AJxtA.webp"></p>
+<p>После этого переходим в соседнее меню <strong>Updates</strong> и обновляем пакетную базу. При необходимости перезагружаем инстанс <strong>PBS</strong>.</p>
+<h2 id="подготовка-дискового-пространства-и-настройка-datastore">Подготовка дискового пространства и настройка Datastore</h2>
+<p>В нашем случае уже есть шара (датасет в TrueNAS), которая раньше использовалась как datastore, и отдельный SSD на 512 ГБ (в <code>lsblk</code> он виден как 476.9 GiB) под ежедневные бэкапы.
+Начнем с подготовки диска. В разделе <strong>Administration > Storage / Disks</strong> видим список подключенных накопителей: система стоит на NVMe, а наш SSD определился как <code>/dev/sda</code>.</p>
+<p><img alt="Список дисков в разделе Storage - Disks, диск /dev/sda" loading="lazy" decoding="async" width="1324" height="524" src="https://prohomelab.com/_astro/8.DVqn6opy_ZxeQps.webp"></p>
+<p>Сначала размечаем его в GPT: выбираем нужный диск и нажимаем <strong>Initialize Disk with GPT</strong>.</p>
+<p>После этого открываем командную строку (<strong>Shell</strong>). Установим утилиты <code>parted</code> и, если планируете монтировать NFS-шару с NAS, клиент <code>nfs-common</code>:</p>
+<div class="expressive-code"><figure class="frame is-terminal"><figcaption class="header"><span class="title"></span><span class="sr-only">Terminal window</span></figcaption><pre data-language="bash"><code><div class="ec-line"><div class="code"><span style="--0:#6F42C1;--1:#B392F0">apt</span><span style="--0:#24292E;--1:#E1E4E8"> </span><span style="--0:#032F62;--1:#9ECBFF">install</span><span style="--0:#24292E;--1:#E1E4E8"> </span><span style="--0:#032F62;--1:#9ECBFF">parted</span><span style="--0:#24292E;--1:#E1E4E8"> </span><span style="--0:#032F62;--1:#9ECBFF">nfs-common</span></div></div></code></pre><div class="copy"><div aria-live="polite"></div><button title="Copy to clipboard" data-copied="Copied!" data-code="apt install parted nfs-common"><div></div></button></div></figure></div>
+<p>Создаем раздел на весь диск:</p>
+<div class="expressive-code"><figure class="frame is-terminal"><figcaption class="header"><span class="title"></span><span class="sr-only">Terminal window</span></figcaption><pre data-language="bash"><code><div class="ec-line"><div class="code"><span style="--0:#6F42C1;--1:#B392F0">parted</span><span style="--0:#24292E;--1:#E1E4E8"> </span><span style="--0:#032F62;--1:#9ECBFF">/dev/sda</span><span style="--0:#24292E;--1:#E1E4E8"> </span><span style="--0:#005CC5;--1:#79B8FF">--</span><span style="--0:#24292E;--1:#E1E4E8"> </span><span style="--0:#032F62;--1:#9ECBFF">mkpart</span><span style="--0:#24292E;--1:#E1E4E8"> </span><span style="--0:#032F62;--1:#9ECBFF">primary</span><span style="--0:#24292E;--1:#E1E4E8"> </span><span style="--0:#032F62;--1:#9ECBFF">ext4</span><span style="--0:#24292E;--1:#E1E4E8"> </span><span style="--0:#032F62;--1:#9ECBFF">0%</span><span style="--0:#24292E;--1:#E1E4E8"> </span><span style="--0:#032F62;--1:#9ECBFF">100%</span></div></div></code></pre><div class="copy"><div aria-live="polite"></div><button title="Copy to clipboard" data-copied="Copied!" data-code="parted /dev/sda -- mkpart primary ext4 0% 100%"><div></div></button></div></figure></div>
+<p>Получится раздел:</p>
+<div class="expressive-code"><figure class="frame"><figcaption class="header"></figcaption><pre data-language="text"><code><div class="ec-line"><div class="code"><span style="--0:#24292e;--1:#e1e4e8">/dev/sda1</span></div></div></code></pre><div class="copy"><div aria-live="polite"></div><button title="Copy to clipboard" data-copied="Copied!" data-code="/dev/sda1"><div></div></button></div></figure></div>
+<p>Форматируем раздел. Для PBS обычно используют:</p>
+<ul>
+<li><code>ext4</code> - просто и надежно;</li>
+<li><code>xfs</code> - хорошо подходит для крупных хранилищ;</li>
+<li><code>zfs</code> - если нужен RAID, сжатие и <a href="https://prohomelab.com/posts/fedora-server-sanoid-zfs-snapshots/">снапшоты</a>.</li>
+</ul>
+<p>Самый простой вариант:</p>
+<div class="expressive-code"><figure class="frame is-terminal"><figcaption class="header"><span class="title"></span><span class="sr-only">Terminal window</span></figcaption><pre data-language="bash"><code><div class="ec-line"><div class="code"><span style="--0:#6F42C1;--1:#B392F0">mkfs.ext4</span><span style="--0:#24292E;--1:#E1E4E8"> </span><span style="--0:#032F62;--1:#9ECBFF">/dev/sda1</span></div></div></code></pre><div class="copy"><div aria-live="polite"></div><button title="Copy to clipboard" data-copied="Copied!" data-code="mkfs.ext4 /dev/sda1"><div></div></button></div></figure></div>
+<p><img alt="Форматирование раздела в ext4 командой mkfs.ext4" loading="lazy" decoding="async" width="620" height="618" src="https://prohomelab.com/_astro/12.Ccuo_Ln8_Z20afLB.webp"></p>
+<p>Записываем получившийся UUID - он понадобится для монтирования локального datastore. Посмотреть его в любой момент можно командой:</p>
+<div class="expressive-code"><figure class="frame is-terminal"><figcaption class="header"><span class="title"></span><span class="sr-only">Terminal window</span></figcaption><pre data-language="bash"><code><div class="ec-line"><div class="code"><span style="--0:#6F42C1;--1:#B392F0">blkid</span><span style="--0:#24292E;--1:#E1E4E8"> </span><span style="--0:#032F62;--1:#9ECBFF">/dev/sda1</span></div></div></code></pre><div class="copy"><div aria-live="polite"></div><button title="Copy to clipboard" data-copied="Copied!" data-code="blkid /dev/sda1"><div></div></button></div></figure></div>
+<p>Создаем две точки монтирования: <code>/mnt/lenovo</code> под ежедневные бэкапы и <code>/mnt/truenas</code> под долгосрочное хранилище на NAS:</p>
+<div class="expressive-code"><figure class="frame is-terminal"><figcaption class="header"><span class="title"></span><span class="sr-only">Terminal window</span></figcaption><pre data-language="bash"><code><div class="ec-line"><div class="code"><span style="--0:#6F42C1;--1:#B392F0">mkdir</span><span style="--0:#24292E;--1:#E1E4E8"> </span><span style="--0:#005CC5;--1:#79B8FF">-p</span><span style="--0:#24292E;--1:#E1E4E8"> </span><span style="--0:#032F62;--1:#9ECBFF">/mnt/lenovo</span><span style="--0:#24292E;--1:#E1E4E8"> </span><span style="--0:#032F62;--1:#9ECBFF">/mnt/truenas</span></div></div></code></pre><div class="copy"><div aria-live="polite"></div><button title="Copy to clipboard" data-copied="Copied!" data-code="mkdir -p /mnt/lenovo /mnt/truenas"><div></div></button></div></figure></div>
+<p><img alt="Создание директорий lenovo и truenas для точек монтирования" loading="lazy" decoding="async" width="1411" height="713" src="https://prohomelab.com/_astro/14.cSYyuhj__ZEMF7E.webp"></p>
+<p>Теперь открываем файл <code>/etc/fstab</code>:</p>
+<div class="expressive-code"><figure class="frame is-terminal"><figcaption class="header"><span class="title"></span><span class="sr-only">Terminal window</span></figcaption><pre data-language="bash"><code><div class="ec-line"><div class="code"><span style="--0:#6F42C1;--1:#B392F0">nano</span><span style="--0:#24292E;--1:#E1E4E8"> </span><span style="--0:#032F62;--1:#9ECBFF">/etc/fstab</span></div></div></code></pre><div class="copy"><div aria-live="polite"></div><button title="Copy to clipboard" data-copied="Copied!" data-code="nano /etc/fstab"><div></div></button></div></figure></div>
+<p><img alt="Редактирование файла /etc/fstab в редакторе nano" loading="lazy" decoding="async" width="1044" height="422" src="https://prohomelab.com/_astro/15.8XzZNYQ0_ZPU4jN.webp"></p>
+<p>Добавляем строки монтирования локального SSD и NFS-шары (подставьте свой UUID и IP вашего NAS):</p>
+<div class="expressive-code"><figure class="frame"><figcaption class="header"></figcaption><pre data-language="text"><code><div class="ec-line"><div class="code"><span style="--0:#24292e;--1:#e1e4e8">UUID=&#x3C;ваш-UUID-раздела-sda1> /mnt/lenovo ext4 defaults 0 2</span></div></div><div class="ec-line"><div class="code"><span style="--0:#24292e;--1:#e1e4e8">&#x3C;IP-вашего-NAS>:/mnt/tank/pbs /mnt/truenas nfs defaults,_netdev,nofail 0 0</span></div></div></code></pre><div class="copy"><div aria-live="polite"></div><button title="Copy to clipboard" data-copied="Copied!" data-code="UUID=<ваш-UUID-раздела-sda1> /mnt/lenovo ext4 defaults 0 2<IP-вашего-NAS>:/mnt/tank/pbs /mnt/truenas nfs defaults,_netdev,nofail 0 0"><div></div></button></div></figure></div>
+<p>Сохраняем изменения (<code>Ctrl+S</code> или <code>Ctrl+O</code> в зависимости от настроек, выход - <code>Ctrl+X</code>) и применяем монтирование:</p>
+<div class="expressive-code"><figure class="frame is-terminal"><figcaption class="header"><span class="title"></span><span class="sr-only">Terminal window</span></figcaption><pre data-language="bash"><code><div class="ec-line"><div class="code"><span style="--0:#6F42C1;--1:#B392F0">mount</span><span style="--0:#24292E;--1:#E1E4E8"> </span><span style="--0:#005CC5;--1:#79B8FF">-a</span></div></div></code></pre><div class="copy"><div aria-live="polite"></div><button title="Copy to clipboard" data-copied="Copied!" data-code="mount -a"><div></div></button></div></figure></div>
+<p>Если ошибок в синтаксисе нет, система попросит обновить конфигурацию systemd после правки <code>fstab</code>:</p>
+<div class="expressive-code"><figure class="frame is-terminal"><figcaption class="header"><span class="title"></span><span class="sr-only">Terminal window</span></figcaption><pre data-language="bash"><code><div class="ec-line"><div class="code"><span style="--0:#6F42C1;--1:#B392F0">systemctl</span><span style="--0:#24292E;--1:#E1E4E8"> </span><span style="--0:#032F62;--1:#9ECBFF">daemon-reload</span></div></div></code></pre><div class="copy"><div aria-live="polite"></div><button title="Copy to clipboard" data-copied="Copied!" data-code="systemctl daemon-reload"><div></div></button></div></figure></div>
+<p><img alt="Перезапуск демона командой systemctl daemon-reload" loading="lazy" decoding="async" width="715" height="182" src="https://prohomelab.com/_astro/16.C2zrgQ_c_Z23kucC.webp"></p>
+<p>Перед созданием datastore проверьте, что примонтировались оба пути:</p>
+<div class="expressive-code"><figure class="frame is-terminal"><figcaption class="header"><span class="title"></span><span class="sr-only">Terminal window</span></figcaption><pre data-language="bash"><code><div class="ec-line"><div class="code"><span style="--0:#6F42C1;--1:#B392F0">findmnt</span><span style="--0:#24292E;--1:#E1E4E8"> </span><span style="--0:#032F62;--1:#9ECBFF">/mnt/lenovo</span><span style="--0:#24292E;--1:#E1E4E8"> </span><span style="--0:#032F62;--1:#9ECBFF">/mnt/truenas</span></div></div></code></pre><div class="copy"><div aria-live="polite"></div><button title="Copy to clipboard" data-copied="Copied!" data-code="findmnt /mnt/lenovo /mnt/truenas"><div></div></button></div></figure></div>
+<div class="phl-callout" data-callout="warning">
+<div class="phl-callout-title"><span class="phl-callout-icon" aria-hidden="true"></span><span class="phl-callout-title-text">Внимание</span></div>
+<div class="phl-callout-content">
+<p>Обратите внимание на два важных нюанса из примера и скриншота выше:</p>
+<ul>
+<li><strong>Не добавляйте <code>noatime</code> для datastore PBS.</strong> Во время Garbage Collection PBS в первой фазе помечает используемые чанки через обновление <code>atime</code>, а во второй удаляет устаревшие (см. <a href="https://pbs.proxmox.com/docs/maintenance.html">документацию GC</a>). С отключенным <code>atime</code> сборка мусора может ошибочно удалить рабочие чанки. На локальном диске оставляйте стандартный <code>relatime</code> (входит в <code>defaults</code>), а на NFS убедитесь, что сервер и опции монтирования не блокируют обновление времени доступа.</li>
+<li><strong>Опция <code>nofail</code> для NFS.</strong> Она позволяет серверу загрузиться, если NAS недоступен, но тогда <code>/mnt/truenas</code> останется пустым локальным каталогом. Перед созданием datastore обязательно проверяйте <code>findmnt</code>, чтобы бэкапы не начали писаться на системный диск вместо NAS.</li>
+</ul>
+</div>
+</div>
+<h2 id="создание-datastore">Создание datastore</h2>
+<p>После того как мы примонтировали раздел и сетевую шару, приступаем к созданию datastore. У нас их будет два:</p>
+<ul>
+<li><code>lenovo</code> - локальный, для ежедневных бэкапов;</li>
+<li><code>truenas</code> - удаленный, на NFS-шаре в TrueNAS для долгосрочного хранения.</li>
+</ul>
+<p>Переходим в раздел <strong>Datastore > Add Datastore</strong>.</p>
+<p>Задаем имя, выбираем тип (<code>Local</code>) и прописываем абсолютный путь в файловой системе. Настройки <strong>GC Schedule</strong> и <strong>Prune Schedule</strong> на этом шаге можно оставить как есть - мы настроим их позже.</p>
+<p>Так как <code>truenas</code> - уже существующий datastore с данными, я ставлю галочку <code>Advanced</code> и включаю <strong>«Reuse existing datastore»</strong>, чтобы PBS подключил готовую папку с бэкапами, а не пытался создать ее заново.</p>
+<p><img alt="Окно Add Datastore с опцией Reuse existing datastore для truenas" loading="lazy" decoding="async" width="1030" height="663" src="https://prohomelab.com/_astro/17.CfX97ifX_Z2gsFqY.webp"></p>
+<p>Повторяем то же самое для нового datastore <code>lenovo</code> по пути <code>/mnt/lenovo</code> - здесь галочка <code>Reuse existing datastore</code> не нужна.</p>
+<p><img alt="Окно Add Datastore для нового datastore lenovo" loading="lazy" decoding="async" width="885" height="574" src="https://prohomelab.com/_astro/18.B83f0JE6_1qCl2E.webp"></p>
+<p>После добавления оба datastore появятся в левой панели с данными о занятом объеме и сводкой задач.</p>
+<p><img alt="Список созданных datastore в панели PBS" loading="lazy" decoding="async" width="2381" height="1030" src="https://prohomelab.com/_astro/19.BxPowsyE_Z2udnjB.webp"></p>
+<h2 id="подключение-созданных-datastore-к-proxmox-virtual-environment">Подключение созданных datastore к Proxmox Virtual Environment</h2>
+<p>В Proxmox VE нельзя подключить datastore напрямую как обычный диск - вы подключаете <strong>PBS-сервер</strong>, а нужный datastore выбирается в параметрах хранилища.</p>
+<h3 id="убедитесь-что-datastore-создан-в-pbs">Убедитесь, что datastore создан в PBS</h3>
+<p>На стороне PBS оба datastore у нас уже добавлены и доступны.</p>
+<h3 id="добавление-pbs-в-proxmox-ve">Добавление PBS в Proxmox VE</h3>
+<p>В веб-интерфейсе PVE переходим: <strong>Datacenter > Storage > Add > Proxmox Backup Server</strong>.</p>
+<p><img alt="Добавление хранилища Proxmox Backup Server в веб-интерфейсе PVE" loading="lazy" decoding="async" width="772" height="526" src="https://prohomelab.com/_astro/23.DuS2HSZ5_ZBa1kE.webp"></p>
+<h3 id="заполнение-параметров">Заполнение параметров</h3>
+<h4 id="server">Server</h4>
+<p>IP или DNS-имя PBS:</p>
+<div class="expressive-code"><figure class="frame"><figcaption class="header"></figcaption><pre data-language="text"><code><div class="ec-line"><div class="code"><span style="--0:#24292e;--1:#e1e4e8">192.168.1.10</span></div></div></code></pre><div class="copy"><div aria-live="polite"></div><button title="Copy to clipboard" data-copied="Copied!" data-code="192.168.1.10"><div></div></button></div></figure></div>
+<hr>
+<h4 id="datastore">Datastore</h4>
+<p>Это не путь в файловой системе, а имя datastore из PBS:</p>
+<div class="expressive-code"><figure class="frame"><figcaption class="header"></figcaption><pre data-language="text"><code><div class="ec-line"><div class="code"><span style="--0:#24292e;--1:#e1e4e8">truenas</span></div></div></code></pre><div class="copy"><div aria-live="polite"></div><button title="Copy to clipboard" data-copied="Copied!" data-code="truenas"><div></div></button></div></figure></div>
+<hr>
+<h4 id="username">Username</h4>
+<p>Рекомендуется завести отдельного пользователя или API-токен с правами только на бэкап, но для теста подойдет и <code>root@pam</code>:</p>
+<div class="expressive-code"><figure class="frame"><figcaption class="header"></figcaption><pre data-language="text"><code><div class="ec-line"><div class="code"><span style="--0:#24292e;--1:#e1e4e8">root@pam</span></div></div></code></pre><div class="copy"><div aria-live="polite"></div><button title="Copy to clipboard" data-copied="Copied!" data-code="root@pam"><div></div></button></div></figure></div>
+<p>или:</p>
+<div class="expressive-code"><figure class="frame"><figcaption class="header"></figcaption><pre data-language="text"><code><div class="ec-line"><div class="code"><span style="--0:#24292e;--1:#e1e4e8">backup@pbs</span></div></div></code></pre><div class="copy"><div aria-live="polite"></div><button title="Copy to clipboard" data-copied="Copied!" data-code="backup@pbs"><div></div></button></div></figure></div>
+<p>где <code>backup</code> - имя пользователя, созданного в PBS.</p>
+<hr>
+<h4 id="password">Password</h4>
+<p>Пароль выбранного пользователя PBS.</p>
+<hr>
+<h4 id="fingerprint">Fingerprint</h4>
+<p>Его берем в веб-интерфейсе PBS через <strong>Dashboard > Show Fingerprint</strong> и вставляем в форму подключения в PVE.</p>
+<p><img alt="Заполненная форма добавления Proxmox Backup Server в PVE (Server, Username, Datastore, Fingerprint)" loading="lazy" decoding="async" width="1010" height="530" src="https://prohomelab.com/_astro/24.BM9VDJcg_Z1qnU52.webp"></p>
+<h3 id="результат-подключения">Результат подключения</h3>
+<p>После добавления в PVE появится новое хранилище:</p>
+<p><img alt="Подключенное хранилище PBS в списке storage PVE" loading="lazy" decoding="async" width="301" height="613" src="https://prohomelab.com/_astro/25.DQT7dP7i_KHhag.webp"></p>
+<p>Теперь его можно выбирать при создании бэкапов VM и LXC-контейнеров.</p>
+<hr>
+<h2 id="принцип-работы-pve-в-связке-с-pbs">Принцип работы PVE в связке с PBS</h2>
+<ul>
+<li>PBS хранит данные и дедуплицирует их;</li>
+<li>PVE отправляет бэкапы по сети;</li>
+<li>Datastore внутри PBS управляет сроком хранения и проверкой целостности.</li>
+</ul>
+<p>Настроим расписание резервного копирования в PVE (по умолчанию PVE складывает <code>vzdump</code>-бэкапы в свое локальное directory-хранилище <code>local</code>, а <code>local-lvm</code> для хранения архивов не подходит).</p>
+<p>В PVE открываем <strong>Datacenter > Backup</strong>,</p>
+<p><img alt="Настройка задания резервного копирования (Backup Job) в PVE" loading="lazy" decoding="async" width="1111" height="717" src="https://prohomelab.com/_astro/26.CKFy0MKw_6xca8.webp"></p>
+<p>задаем расписание, список VM/CT и целевое хранилище. Теперь каждые сутки в 00:00 PVE будет снимать копии выбранных машин и отправлять их в наш ежедневный datastore <code>lenovo</code> в PBS.</p>
+<h2 id="настройка-работы-с-бэкапами-в-pbs">Настройка работы с бэкапами в PBS</h2>
+<p>Переходим на вкладку управления datastore в веб-интерфейсе PBS:</p>
+<p><img alt="Раздел Datastore в панели управления PBS" loading="lazy" decoding="async" width="2132" height="610" src="https://prohomelab.com/_astro/27.Ck6RodmI_23Pq0b.webp"></p>
+<h3 id="настройка-prune-job-garbage-collection-и-verification-job-в-proxmox-backup-server">Настройка Prune Job, Garbage Collection и Verification Job в Proxmox Backup Server</h3>
+<h4 id="prune-job-политика-хранения">Prune Job (политика хранения)</h4>
+<p>Prune Job удаляет старые snapshot-ы согласно заданной политике хранения. Важно понимать, что prune удаляет только индексные ссылки на снимки, а физические блоки на диске остаются нетронутыми до запуска Garbage Collection.</p>
+<h5 id="настройка-prune-job">Настройка Prune Job</h5>
+<p>Расписание в Proxmox Backup Server задается не в формате cron, а в синтаксисе <a href="https://pbs.proxmox.com/docs/calendarevents.html">Calendar Events</a> (как в systemd). Например, для ежедневного запуска в 02:00 указываем:</p>
+<div class="expressive-code"><figure class="frame"><figcaption class="header"></figcaption><pre data-language="text"><code><div class="ec-line"><div class="code"><span style="--0:#24292e;--1:#e1e4e8">02:00</span></div></div></code></pre><div class="copy"><div aria-live="polite"></div><button title="Copy to clipboard" data-copied="Copied!" data-code="02:00"><div></div></button></div></figure></div>
+<p><em>(Обратите внимание: встроенный пресет <code>daily</code> означает полночь <code>00:00</code>, а на скриншотах ниже для примера выставлено время <code>04:00</code>.)</em></p>
+<h5 id="политика-хранения-keep-options">Политика хранения (keep options)</h5>
+<p>Пример сбалансированной политики:</p>
+<ul>
+<li><code>keep-daily</code>: 7 (7 последних дней)</li>
+<li><code>keep-weekly</code>: 4 (4 последние недели)</li>
+<li><code>keep-monthly</code>: 6 (6 последних месяцев)</li>
+</ul>
+<div class="phl-callout" data-callout="warning">
+<div class="phl-callout-title"><span class="phl-callout-icon" aria-hidden="true"></span><span class="phl-callout-title-text">Внимание</span></div>
+<div class="phl-callout-content">
+<p>Prune не освобождает место на диске сразу: общие чанки продолжают занимать место, пока не отработает Garbage Collection.</p>
+</div>
+</div>
+<p><img alt="Настройка Prune Job: политика хранения (keep-daily, keep-weekly, keep-monthly)" loading="lazy" decoding="async" width="1054" height="580" src="https://prohomelab.com/_astro/28.DTuAhwRv_2nqwB4.webp"></p>
+<p><img alt="Настройка расписания Prune Job на 04" loading="lazy" decoding="async" width="1246" height="718" src="https://prohomelab.com/_astro/29.eubf_ZQs_9N3Si.webp"></p>
+<hr>
+<h4 id="garbage-collection-очистка-данных">Garbage Collection (очистка данных)</h4>
+<p>Garbage Collection физически удаляет неиспользуемые чанки, на которые больше не ссылается ни один snapshot после работы Prune.</p>
+<h5 id="настройка-garbage-collection">Настройка Garbage Collection</h5>
+<p>У каждого datastore одно расписание GC (поэтому кнопки <code>Add</code> здесь нет): открываем <strong>Datastores → Prune &#x26; GC Jobs → Garbage Collect Jobs → Edit</strong> (либо вкладку <strong>Prune &#x26; GC</strong> внутри нужного datastore).</p>
+<p>Рекомендуемое расписание для ночной очистки по воскресеньям в 03:00 в формате Calendar Events:</p>
+<div class="expressive-code"><figure class="frame"><figcaption class="header"></figcaption><pre data-language="text"><code><div class="ec-line"><div class="code"><span style="--0:#24292e;--1:#e1e4e8">sun 03:00</span></div></div></code></pre><div class="copy"><div aria-live="polite"></div><button title="Copy to clipboard" data-copied="Copied!" data-code="sun 03:00"><div></div></button></div></figure></div>
+<p><em>(Пресет <code>weekly</code> запускается в понедельник в 00:00, а точное время удобнее задать явно.)</em></p>
+<div class="phl-callout" data-callout="warning">
+<div class="phl-callout-title"><span class="phl-callout-icon" aria-hidden="true"></span><span class="phl-callout-title-text">Внимание</span></div>
+<div class="phl-callout-content">
+<p>Сборка мусора создает высокую нагрузку на диск и на больших datastore (особенно по NFS) может идти долго, поэтому запускать ее лучше ночью с запасом по времени после Prune.</p>
+</div>
+</div>
+<hr>
+<h4 id="verification-job-проверка-целостности">Verification Job (проверка целостности)</h4>
+<p>Verification Job перепроверяет целостность чанков и выявляет скрытую деградацию (silent corruption), когда диск уже портит блоки, но ОС еще не выдает ошибок.</p>
+<h5 id="настройка-verification-job">Настройка Verification Job</h5>
+<p><strong>Datastores → Verify Jobs → Add</strong> (или вкладка <strong>Verify Jobs</strong> внутри нужного datastore).</p>
+<p>Для homelab обычно достаточно запуска раз в месяц (<code>monthly</code>), для нагруженного стенда или продакшена - раз в неделю (<code>weekly</code>).</p>
+<p><img alt="Добавление Verification Job для проверки целостности datastore" loading="lazy" decoding="async" width="1087" height="631" src="https://prohomelab.com/_astro/30.CcV8nr6q_Z2bYsVz.webp"></p>
+<hr>
+<h3 id="правильный-порядок-выполнения-задач">Правильный порядок выполнения задач</h3>
+<p>Задачи обслуживания лучше разносить по времени именно в таком порядке:</p>
+<ol>
+<li>Prune Job (удаляет ссылки на старые снимки)</li>
+<li>Garbage Collection (освобождает место от неиспользуемых чанков)</li>
+<li>Verification Job (проверяет целостность оставшихся данных)</li>
+</ol>
+<p>Если запускать только Prune без GC, свободное место не вернется; если гонять GC слишком часто, вырастет нагрузка на SSD; если совсем отключить Verify, можно поздно узнать о битых блоках.</p>
+<h2 id="настройка-синхронизации-между-datastore">Настройка синхронизации между datastore</h2>
+<p>Задачи синхронизации (Sync Jobs) умеют не только забирать бэкапы с удаленного PBS-сервера (<code>Remote</code>), но и отправлять их наружу (режим <strong>Push</strong>, начиная с PBS 3.3), а также копировать данные <strong>локально между двумя datastore на одном сервере PBS</strong>. Полный список параметров описан в <a href="https://pbs.proxmox.com/docs/config/sync/man5.html">документации Sync Jobs</a>.</p>
+<p>Конфигурация sync-задач хранится в файле:</p>
+<div class="expressive-code"><figure class="frame"><figcaption class="header"></figcaption><pre data-language="text"><code><div class="ec-line"><div class="code"><span style="--0:#24292e;--1:#e1e4e8">/etc/proxmox-backup/sync.cfg</span></div></div></code></pre><div class="copy"><div aria-live="polite"></div><button title="Copy to clipboard" data-copied="Copied!" data-code="/etc/proxmox-backup/sync.cfg"><div></div></button></div></figure></div>
+<p>Управлять ими можно через веб-интерфейс на вкладке <strong>Sync Jobs</strong> или через CLI командой <code>proxmox-backup-manager sync-job</code>.</p>
+<p><img alt="Вкладка Sync Jobs в разделе Datastores PBS" loading="lazy" decoding="async" width="1084" height="449" src="https://prohomelab.com/_astro/31.7Bg-hZbW_2Nk5z.webp"></p>
+<p>В нашем сценарии нужно переносить ежедневные копии с быстрого локального <code>lenovo</code> на долгосрочный <code>truenas</code> (в режиме <strong>Pull Direction</strong> внутри одного сервера PBS). В форме <strong>Add: Sync Job - Pull Direction</strong> важно не перепутать направление:</p>
+<ul>
+<li><strong>Location:</strong> <code>Local</code> (синхронизация в пределах этого же PBS)</li>
+<li><strong>Source Datastore:</strong> <code>lenovo</code> (откуда забираем копии)</li>
+<li><strong>Local Datastore:</strong> <code>truenas</code> (куда складываем долгосрочные копии)</li>
+<li><strong>Sync Schedule:</strong> например, <code>sat 18:15</code> (раз в неделю по субботам)</li>
+</ul>
+<div class="phl-callout" data-callout="warning">
+<div class="phl-callout-title"><span class="phl-callout-icon" aria-hidden="true"></span><span class="phl-callout-title-text">Внимание</span></div>
+<div class="phl-callout-content">
+<p>В таком сценарии обязательно оставьте опцию <strong>Remove Vanished</strong> выключенной. Если ее включить, то при очередном удалении старых ежедневных снимков на <code>lenovo</code> синхронизация сотрет их и на долгосрочном <code>truenas</code>.</p>
+</div>
+</div>
+<h2 id="выводы">Выводы</h2>
+<p>Настроенная связка <strong>datastore + prune + garbage collection + verification + sync job</strong> закрывает полный цикл жизни бэкапов в Proxmox VE без ручной возни.</p>
+<p>Если у вас в лаборатории не только Proxmox VE или Docker-сервисы живут на отдельном хосте без гипервизора, посмотрите другие инструменты из этой серии: <a href="https://prohomelab.com/posts/duplicati/">Duplicati</a> и <a href="https://prohomelab.com/posts/zerobyte/">Zerobyte</a> для файлов и томов Docker, а <a href="https://prohomelab.com/posts/vinchin-backup-proxmox/">Vinchin Backup &#x26; Recovery</a> - если нужно централизованно бэкапить и мигрировать виртуалки между несколькими гипервизорами.</p>]]></content:encoded>
+    </item>
+    <item>
+      <title>Zerobyte - автоматизация резервного копирования для self-hosted инфраструктуры</title>
+      <link>https://prohomelab.com/posts/zerobyte/</link>
+      <guid isPermaLink="true">https://prohomelab.com/posts/zerobyte/</guid>
+      <pubDate>Fri, 24 Apr 2026 00:00:00 GMT</pubDate>
+      <dc:creator>Stilicho2011</dc:creator>
+      <category>Backup</category>
+      <category>Backup</category>
+      <category>Docker</category>
+      <category>Zerobyte</category>
+      <category>Self-Hosting</category>
+      <description>Пошаговое руководство по установке и настройке Zerobyte для автоматизации резервного копирования в self-hosted инфраструктуре и homelab.</description>
+      <content:encoded><![CDATA[<div class="phl-callout" data-callout="tip">
+<div class="phl-callout-title"><span class="phl-callout-icon" aria-hidden="true"></span><span class="phl-callout-title-text">Совет</span></div>
+<div class="phl-callout-content">
+<p>Если вам понравилась эта статья, вы можете стать спонсором на <a href="https://boosty.to/stilicho2011">Boosty</a>.</p>
+</div>
+</div>
+<h2 id="zerobyte---автоматизация-резервного-копирования-для-homelab">Zerobyte - автоматизация резервного копирования для Homelab</h2>
+<p><strong><a href="https://github.com/nicotsx/zerobyte">Zerobyte</a></strong> - инструмент для автоматизации резервного копирования в <a href="https://prohomelab.com/posts/homelabbing/">homelab</a>, построенный поверх <strong><a href="https://restic.net/">Restic</a></strong>. Он дает современный веб-интерфейс для расписания, политик хранения, мониторинга и восстановления зашифрованных копий с поддержкой NFS, SMB, WebDAV, SFTP и локальных директорий.</p>
+<p>Сайт и документация: <a href="https://zerobyte.app">zerobyte.app</a><br>
+Исходный код: <a href="https://github.com/nicotsx/zerobyte">github.com/nicotsx/zerobyte</a></p>
+<div class="phl-callout" data-callout="warning">
+<div class="phl-callout-title"><span class="phl-callout-icon" aria-hidden="true"></span><span class="phl-callout-title-text">Внимание</span></div>
+<div class="phl-callout-content">
+<p>Zerobyte все еще находится на ветке <strong>0.x.x</strong> и активно меняется от версии к версии.</p>
+</div>
+</div>
+<p>После того как я выпустил ролик про <a href="https://prohomelab.com/posts/best-apps-2025/">приложения-открытия 2025 года</a>, где рассказывал и про Zerobyte, мне часто пишут с вопросом, почему я не упомянул то или иное решение. По мнению задающего вопросы, именно то приложение, которым он пользуется, самое лучшее :)
+Ниже я свел в таблицу базовые возможности популярных вариантов (а если вы работаете в экосистеме Proxmox, обратите внимание также на <a href="https://prohomelab.com/posts/proxmox-backup-server-4-2-installation-guide/">Proxmox Backup Server</a>).</p>
+<h3 id="сравнение-популярных-решений-для-резервного-копирования">Сравнение популярных решений для резервного копирования</h3>
+<table>
+<thead>
+<tr>
+<th>Backup tool</th>
+<th>Web UI</th>
+<th>Encryption</th>
+<th>Deduplication</th>
+<th>Docker</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Duplicati</td>
+<td>✔</td>
+<td>✔</td>
+<td>✔</td>
+<td>✔</td>
+</tr>
+<tr>
+<td>Kopia</td>
+<td>✔</td>
+<td>✔</td>
+<td>✔</td>
+<td>✔</td>
+</tr>
+<tr>
+<td>BorgBackup</td>
+<td>✖</td>
+<td>✔</td>
+<td>✔</td>
+<td>✔</td>
+</tr>
+<tr>
+<td>Zerobyte</td>
+<td>✔</td>
+<td>✔</td>
+<td>✔</td>
+<td>✔</td>
+</tr>
+</tbody>
+</table>
+<hr>
+<h2 id="duplicati-vs-zerobyte---чем-отличаются-на-практике">Duplicati vs Zerobyte - чем отличаются на практике</h2>
+<p>В прошлой статье мы разбирали <a href="https://prohomelab.com/posts/duplicati/">Duplicati</a>, поэтому логично сразу сравнить их. Оба инструмента дают веб-интерфейс, шифрование, сжатие, блочную дедупликацию и работу с облаками, но устроены по-разному.</p>
+<table>
+<thead>
+<tr>
+<th>Критерий</th>
+<th>Duplicati</th>
+<th>Zerobyte</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Движок и формат</td>
+<td>Собственный монолитный движок</td>
+<td>Надстройка над <strong>Restic</strong> (репозитории открываются штатным <code>restic</code> CLI)</td>
+</tr>
+<tr>
+<td>WebDAV</td>
+<td>Источник и хранилище</td>
+<td>Источник напрямую; как хранилище - через rclone</td>
+</tr>
+<tr>
+<td>Поддержка rclone</td>
+<td>Нужен отдельный бинарник</td>
+<td>Встроенный тип репозитория из коробки</td>
+</tr>
+<tr>
+<td>Зрелость проекта</td>
+<td>Зрелый проект</td>
+<td>Активно развивающийся (<code>0.x</code>)</td>
+</tr>
+</tbody>
+</table>
+<p>Главный плюс подхода Zerobyte - репозитории не привязаны к самому приложению: если сервер с веб-панелью выйдет из строя, данные достаются обычным <code>restic</code> из консоли. У Duplicati для экстренных случаев есть отдельный RecoveryTool, но сама система целиком монолитная.</p>
+<p>В работе с хранилищами у Zerobyte разделены два понятия:</p>
+<ul>
+<li><strong>Источники (Volumes)</strong> - откуда забираем данные: локальные папки (примонтированные в контейнер), NFS, SMB, WebDAV, SFTP и rclone.</li>
+<li><strong>Репозитории (Repositories)</strong> - куда складываем копии: локальные директории, S3 (Amazon S3, MinIO, Wasabi, Cloudflare R2), Google Cloud Storage, Azure Blob Storage, Restic REST Server, SFTP и rclone (через него еще 40+ облаков, включая Google Drive, Dropbox и OneDrive).</li>
+</ul>
+<p><strong>Когда брать Duplicati:</strong> если нужна максимально простая и проверенная годами система «все в одном» для небольшого домашнего сервера или NAS.<br>
+<strong>Когда брать Zerobyte:</strong> если вы уже используете restic или хотите стандартный независимый формат репозитория, с централизованным управлением несколькими удаленными шарами (SMB/NFS) и задачами.</p>
+<hr>
+<h2 id="docker-compose-файл-из-видео">Docker Compose файл из видео</h2>
+<div class="expressive-code"><link rel="stylesheet" href="https://prohomelab.com/_astro/ec.otfqh.css"><figure class="frame has-title"><figcaption class="header"><span class="title">yaml</span></figcaption><pre data-language="yaml"><code><div class="ec-line"><div class="code"><span style="--0:#1E7734;--1:#85E89D">services</span><span style="--0:#24292E;--1:#E1E4E8">: </span><span style="--0:#616972;--1:#99A0A6"># Объявление всех сервисов (контейнеров), которыми управляет Docker Compose</span></div></div><div class="ec-line"><div class="code"><span class="indent">  </span><span style="--0:#1E7734;--1:#85E89D">zerobyte</span><span style="--0:#24292E;--1:#E1E4E8">: </span><span style="--0:#616972;--1:#99A0A6"># Имя сервиса (логическое имя контейнера)</span></div></div><div class="ec-line"><div class="code"><span class="indent">    </span><span style="--0:#1E7734;--1:#85E89D">image</span><span style="--0:#24292E;--1:#E1E4E8">: </span><span style="--0:#032F62;--1:#9ECBFF">ghcr.io/nicotsx/zerobyte:latest</span><span style="--0:#24292E;--1:#E1E4E8"> </span><span style="--0:#616972;--1:#99A0A6"># Образ контейнера. Для проекта версии 0.x надежнее закрепить версию (например :v0.43), а не использовать latest</span></div></div><div class="ec-line"><div class="code"><span class="indent">    </span><span style="--0:#1E7734;--1:#85E89D">container_name</span><span style="--0:#24292E;--1:#E1E4E8">: </span><span style="--0:#032F62;--1:#9ECBFF">zerobyte</span><span style="--0:#24292E;--1:#E1E4E8"> </span><span style="--0:#616972;--1:#99A0A6"># Явное имя контейнера для удобства управления (docker ps, логи и т.д.)</span></div></div><div class="ec-line"><div class="code"><span class="indent">    </span><span style="--0:#1E7734;--1:#85E89D">restart</span><span style="--0:#24292E;--1:#E1E4E8">: </span><span style="--0:#032F62;--1:#9ECBFF">unless-stopped</span><span style="--0:#24292E;--1:#E1E4E8"> </span><span style="--0:#616972;--1:#99A0A6"># Автоматический рестарт контейнера при падении (кроме ручной остановки)</span></div></div><div class="ec-line"><div class="code"><span class="indent">    </span><span style="--0:#1E7734;--1:#85E89D">cap_add</span><span style="--0:#24292E;--1:#E1E4E8">:</span></div></div><div class="ec-line"><div class="code"><span class="indent"><span style="--0:#24292E;--1:#E1E4E8">      </span></span><span style="--0:#24292E;--1:#E1E4E8">- </span><span style="--0:#032F62;--1:#9ECBFF">SYS_ADMIN</span><span style="--0:#24292E;--1:#E1E4E8"> </span><span style="--0:#616972;--1:#99A0A6"># Добавляет расширенные привилегии (нужно для FUSE и работы с удаленными шарами). Если бекапите локальные данные, закомментируйте строку</span></div></div><div class="ec-line"><div class="code"><span class="indent"><span style="--0:#24292E;--1:#E1E4E8">      </span></span><span style="--0:#24292E;--1:#E1E4E8">- </span><span style="--0:#032F62;--1:#9ECBFF">SYS_PTRACE</span><span style="--0:#24292E;--1:#E1E4E8"> </span><span style="--0:#616972;--1:#99A0A6"># Позволяет отслеживать процессы. В актуальном официальном примере этой строки нет</span></div></div><div class="ec-line"><div class="code"><span class="indent">    </span><span style="--0:#616972;--1:#99A0A6">#ports:</span></div></div><div class="ec-line"><div class="code"><span class="indent">    </span><span style="--0:#616972;--1:#99A0A6">#  - "4096:4096" # Проброс порта наружу (не нужен, если используется Traefik)</span></div></div><div class="ec-line"><div class="code"><span class="indent">    </span><span style="--0:#1E7734;--1:#85E89D">devices</span><span style="--0:#24292E;--1:#E1E4E8">:</span></div></div><div class="ec-line"><div class="code"><span class="indent"><span style="--0:#24292E;--1:#E1E4E8">      </span></span><span style="--0:#24292E;--1:#E1E4E8">- </span><span style="--0:#032F62;--1:#9ECBFF">/dev/fuse:/dev/fuse</span><span style="--0:#24292E;--1:#E1E4E8"> </span><span style="--0:#616972;--1:#99A0A6"># Проброс FUSE-устройства для работы с rclone/монтированием. Если бекапите локальные данные, закомментируйте строку</span></div></div><div class="ec-line"><div class="code"><span class="indent">    </span><span style="--0:#1E7734;--1:#85E89D">environment</span><span style="--0:#24292E;--1:#E1E4E8">: </span><span style="--0:#616972;--1:#99A0A6"># Переменные окружения для настройки приложения</span></div></div><div class="ec-line"><div class="code"><span class="indent"><span style="--0:#24292E;--1:#E1E4E8">      </span></span><span style="--0:#24292E;--1:#E1E4E8">- </span><span style="--0:#032F62;--1:#9ECBFF">TZ=Europe/Moscow</span><span style="--0:#24292E;--1:#E1E4E8"> </span><span style="--0:#616972;--1:#99A0A6"># Таймзона контейнера (важно для расписаний и логов)</span></div></div><div class="ec-line"><div class="code"><span class="indent"><span style="--0:#24292E;--1:#E1E4E8">      </span></span><span style="--0:#24292E;--1:#E1E4E8">- </span><span style="--0:#032F62;--1:#9ECBFF">BASE_URL=https://zerobyte.stilicho.ru</span><span style="--0:#24292E;--1:#E1E4E8"> </span><span style="--0:#616972;--1:#99A0A6"># Адрес, по которому вы открываете Zerobyte (от https:// зависят secure-cookies)</span></div></div><div class="ec-line"><div class="code"><span class="indent"><span style="--0:#24292E;--1:#E1E4E8">      </span></span><span style="--0:#24292E;--1:#E1E4E8">- </span><span style="--0:#032F62;--1:#9ECBFF">APP_SECRET=&#x3C;сгенерируйте_openssl_rand_-hex_32></span><span style="--0:#24292E;--1:#E1E4E8"> </span><span style="--0:#616972;--1:#99A0A6"># Секрет для шифрования чувствительных данных в базе (32+ символов, обязательно свой)</span></div></div><div class="ec-line"><div class="code"><span class="indent">    </span><span style="--0:#1E7734;--1:#85E89D">security_opt</span><span style="--0:#24292E;--1:#E1E4E8">: </span><span style="--0:#616972;--1:#99A0A6"># Ослабление механизмов безопасности контейнера</span></div></div><div class="ec-line"><div class="code"><span class="indent"><span style="--0:#24292E;--1:#E1E4E8">      </span></span><span style="--0:#24292E;--1:#E1E4E8">- </span><span style="--0:#032F62;--1:#9ECBFF">seccomp:unconfined</span><span style="--0:#24292E;--1:#E1E4E8"> </span><span style="--0:#616972;--1:#99A0A6"># Отключает seccomp профиль (разрешает больше системных вызовов). В актуальном официальном примере этой строки нет</span></div></div><div class="ec-line"><div class="code"><span class="indent"><span style="--0:#24292E;--1:#E1E4E8">      </span></span><span style="--0:#24292E;--1:#E1E4E8">- </span><span style="--0:#032F62;--1:#9ECBFF">apparmor:unconfined</span><span style="--0:#24292E;--1:#E1E4E8"> </span><span style="--0:#616972;--1:#99A0A6"># Отключает AppArmor профиль (снимает ограничения доступа). В актуальном официальном примере этой строки нет</span></div></div><div class="ec-line"><div class="code"><span class="indent">    </span><span style="--0:#1E7734;--1:#85E89D">volumes</span><span style="--0:#24292E;--1:#E1E4E8">: </span><span style="--0:#616972;--1:#99A0A6"># Монтирование директорий (данные и доступ к файлам)</span></div></div><div class="ec-line"><div class="code"><span class="indent"><span style="--0:#24292E;--1:#E1E4E8">      </span></span><span style="--0:#24292E;--1:#E1E4E8">- </span><span style="--0:#032F62;--1:#9ECBFF">/etc/localtime:/etc/localtime:ro</span><span style="--0:#24292E;--1:#E1E4E8"> </span><span style="--0:#616972;--1:#99A0A6"># Синхронизация времени с хостом (read-only)</span></div></div><div class="ec-line"><div class="code"><span class="indent"><span style="--0:#24292E;--1:#E1E4E8">      </span></span><span style="--0:#24292E;--1:#E1E4E8">- </span><span style="--0:#032F62;--1:#9ECBFF">/home/stilicho/docker/zerobyte:/var/lib/zerobyte</span><span style="--0:#24292E;--1:#E1E4E8"> </span><span style="--0:#616972;--1:#99A0A6"># Данные Zerobyte (конфиги, база, состояние)</span></div></div><div class="ec-line"><div class="code"><span class="indent"><span style="--0:#24292E;--1:#E1E4E8">      </span></span><span style="--0:#24292E;--1:#E1E4E8">- </span><span style="--0:#032F62;--1:#9ECBFF">/home/stilicho/docker:/mydata</span><span style="--0:#24292E;--1:#E1E4E8"> </span><span style="--0:#616972;--1:#99A0A6"># Директория с данными для бэкапа (источник volumes)</span></div></div><div class="ec-line"><div class="code"><span class="indent">    </span><span style="--0:#1E7734;--1:#85E89D">networks</span><span style="--0:#24292E;--1:#E1E4E8">:</span></div></div><div class="ec-line"><div class="code"><span class="indent">      </span><span style="--0:#1E7734;--1:#85E89D">proxy</span><span style="--0:#24292E;--1:#E1E4E8">: </span><span style="--0:#616972;--1:#99A0A6"># Подключение к сети proxy (для работы с Traefik)</span></div></div><div class="ec-line"><div class="code"><span class="indent">    </span><span style="--0:#1E7734;--1:#85E89D">labels</span><span style="--0:#24292E;--1:#E1E4E8">: </span><span style="--0:#616972;--1:#99A0A6"># Метки для автоматической конфигурации Traefik</span></div></div><div class="ec-line"><div class="code"><span class="indent"><span style="--0:#24292E;--1:#E1E4E8">      </span></span><span style="--0:#24292E;--1:#E1E4E8">- </span><span style="--0:#032F62;--1:#9ECBFF">"traefik.enable=true"</span><span style="--0:#24292E;--1:#E1E4E8"> </span><span style="--0:#616972;--1:#99A0A6"># Включает обработку контейнера Traefik</span></div></div><div class="ec-line"><div class="code"><span class="indent"><span style="--0:#24292E;--1:#E1E4E8">      </span></span><span style="--0:#24292E;--1:#E1E4E8">- </span><span style="--0:#032F62;--1:#9ECBFF">"traefik.http.routers.zerobyte.entrypoints=web"</span><span style="--0:#24292E;--1:#E1E4E8"> </span><span style="--0:#616972;--1:#99A0A6"># HTTP вход (порт 80)</span></div></div><div class="ec-line"><div class="code"><span class="indent"><span style="--0:#24292E;--1:#E1E4E8">      </span></span><span style="--0:#24292E;--1:#E1E4E8">- </span><span style="--0:#032F62;--1:#9ECBFF">"traefik.http.routers.zerobyte.rule=Host(`zerobyte.stilicho.ru`)"</span><span style="--0:#24292E;--1:#E1E4E8"> </span><span style="--0:#616972;--1:#99A0A6"># Маршрутизация по домену</span></div></div><div class="ec-line"><div class="code"><span class="indent"><span style="--0:#24292E;--1:#E1E4E8">      </span></span><span style="--0:#24292E;--1:#E1E4E8">- </span><span style="--0:#032F62;--1:#9ECBFF">"traefik.http.middlewares.zerobyte-https-redirect.redirectscheme.scheme=https"</span><span style="--0:#24292E;--1:#E1E4E8"> </span><span style="--0:#616972;--1:#99A0A6"># Редирект HTTP → HTTPS</span></div></div><div class="ec-line"><div class="code"><span class="indent"><span style="--0:#24292E;--1:#E1E4E8">      </span></span><span style="--0:#24292E;--1:#E1E4E8">- </span><span style="--0:#032F62;--1:#9ECBFF">"traefik.http.routers.zerobyte.middlewares=zerobyte-https-redirect"</span><span style="--0:#24292E;--1:#E1E4E8"> </span><span style="--0:#616972;--1:#99A0A6"># Применение редиректа</span></div></div><div class="ec-line"><div class="code"><span class="indent"><span style="--0:#24292E;--1:#E1E4E8">      </span></span><span style="--0:#24292E;--1:#E1E4E8">- </span><span style="--0:#032F62;--1:#9ECBFF">"traefik.http.routers.zerobyte-secure.entrypoints=websecure"</span><span style="--0:#24292E;--1:#E1E4E8"> </span><span style="--0:#616972;--1:#99A0A6"># HTTPS вход (порт 443)</span></div></div><div class="ec-line"><div class="code"><span class="indent"><span style="--0:#24292E;--1:#E1E4E8">      </span></span><span style="--0:#24292E;--1:#E1E4E8">- </span><span style="--0:#032F62;--1:#9ECBFF">"traefik.http.routers.zerobyte-secure.rule=Host(`zerobyte.stilicho.ru`)"</span><span style="--0:#24292E;--1:#E1E4E8"> </span><span style="--0:#616972;--1:#99A0A6"># HTTPS правило маршрутизации</span></div></div><div class="ec-line"><div class="code"><span class="indent"><span style="--0:#24292E;--1:#E1E4E8">      </span></span><span style="--0:#24292E;--1:#E1E4E8">- </span><span style="--0:#032F62;--1:#9ECBFF">"traefik.http.routers.zerobyte-secure.tls=true"</span><span style="--0:#24292E;--1:#E1E4E8"> </span><span style="--0:#616972;--1:#99A0A6"># Включение TLS (HTTPS)</span></div></div><div class="ec-line"><div class="code"><span class="indent"><span style="--0:#24292E;--1:#E1E4E8">      </span></span><span style="--0:#24292E;--1:#E1E4E8">- </span><span style="--0:#032F62;--1:#9ECBFF">"traefik.http.routers.zerobyte-secure.tls.certresolver=cloudflare"</span><span style="--0:#24292E;--1:#E1E4E8"> </span><span style="--0:#616972;--1:#99A0A6"># Выпуск сертификата через Cloudflare</span></div></div><div class="ec-line"><div class="code"><span class="indent"><span style="--0:#24292E;--1:#E1E4E8">      </span></span><span style="--0:#24292E;--1:#E1E4E8">- </span><span style="--0:#032F62;--1:#9ECBFF">"traefik.http.routers.zerobyte-secure.service=zerobyte"</span><span style="--0:#24292E;--1:#E1E4E8"> </span><span style="--0:#616972;--1:#99A0A6"># Привязка к сервису</span></div></div><div class="ec-line"><div class="code"><span class="indent"><span style="--0:#24292E;--1:#E1E4E8">      </span></span><span style="--0:#24292E;--1:#E1E4E8">- </span><span style="--0:#032F62;--1:#9ECBFF">"traefik.http.services.zerobyte.loadbalancer.server.port=4096"</span><span style="--0:#24292E;--1:#E1E4E8"> </span><span style="--0:#616972;--1:#99A0A6"># Внутренний порт приложения в контейнере</span></div></div><div class="ec-line"><div class="code"><span class="indent"><span style="--0:#24292E;--1:#E1E4E8">      </span></span><span style="--0:#24292E;--1:#E1E4E8">- </span><span style="--0:#032F62;--1:#9ECBFF">"traefik.docker.network=proxy"</span><span style="--0:#24292E;--1:#E1E4E8"> </span><span style="--0:#616972;--1:#99A0A6"># Указание сети для Traefik</span></div></div><div class="ec-line"><div class="code">
+</div></div><div class="ec-line"><div class="code"><span style="--0:#1E7734;--1:#85E89D">networks</span><span style="--0:#24292E;--1:#E1E4E8">: </span><span style="--0:#616972;--1:#99A0A6"># Объявление сетей</span></div></div><div class="ec-line"><div class="code"><span class="indent">  </span><span style="--0:#1E7734;--1:#85E89D">proxy</span><span style="--0:#24292E;--1:#E1E4E8">: </span><span style="--0:#616972;--1:#99A0A6"># Имя сети</span></div></div><div class="ec-line"><div class="code"><span class="indent">    </span><span style="--0:#1E7734;--1:#85E89D">external</span><span style="--0:#24292E;--1:#E1E4E8">: </span><span style="--0:#005CC5;--1:#79B8FF">true</span><span style="--0:#24292E;--1:#E1E4E8"> </span><span style="--0:#616972;--1:#99A0A6"># Сеть уже создана (Docker Compose не будет ее создавать)</span></div></div></code></pre><div class="copy"><div aria-live="polite"></div><button title="Copy to clipboard" data-copied="Copied!" data-code="services: # Объявление всех сервисов (контейнеров), которыми управляет Docker Compose  zerobyte: # Имя сервиса (логическое имя контейнера)    image: ghcr.io/nicotsx/zerobyte:latest # Образ контейнера. Для проекта версии 0.x надежнее закрепить версию (например :v0.43), а не использовать latest    container_name: zerobyte # Явное имя контейнера для удобства управления (docker ps, логи и т.д.)    restart: unless-stopped # Автоматический рестарт контейнера при падении (кроме ручной остановки)    cap_add:      - SYS_ADMIN # Добавляет расширенные привилегии (нужно для FUSE и работы с удаленными шарами). Если бекапите локальные данные, закомментируйте строку      - SYS_PTRACE # Позволяет отслеживать процессы. В актуальном официальном примере этой строки нет    #ports:    #  - &#x22;4096:4096&#x22; # Проброс порта наружу (не нужен, если используется Traefik)    devices:      - /dev/fuse:/dev/fuse # Проброс FUSE-устройства для работы с rclone/монтированием. Если бекапите локальные данные, закомментируйте строку    environment: # Переменные окружения для настройки приложения      - TZ=Europe/Moscow # Таймзона контейнера (важно для расписаний и логов)      - BASE_URL=https://zerobyte.stilicho.ru # Адрес, по которому вы открываете Zerobyte (от https:// зависят secure-cookies)      - APP_SECRET=<сгенерируйте_openssl_rand_-hex_32> # Секрет для шифрования чувствительных данных в базе (32+ символов, обязательно свой)    security_opt: # Ослабление механизмов безопасности контейнера      - seccomp:unconfined # Отключает seccomp профиль (разрешает больше системных вызовов). В актуальном официальном примере этой строки нет      - apparmor:unconfined # Отключает AppArmor профиль (снимает ограничения доступа). В актуальном официальном примере этой строки нет    volumes: # Монтирование директорий (данные и доступ к файлам)      - /etc/localtime:/etc/localtime:ro # Синхронизация времени с хостом (read-only)      - /home/stilicho/docker/zerobyte:/var/lib/zerobyte # Данные Zerobyte (конфиги, база, состояние)      - /home/stilicho/docker:/mydata # Директория с данными для бэкапа (источник volumes)    networks:      proxy: # Подключение к сети proxy (для работы с Traefik)    labels: # Метки для автоматической конфигурации Traefik      - &#x22;traefik.enable=true&#x22; # Включает обработку контейнера Traefik      - &#x22;traefik.http.routers.zerobyte.entrypoints=web&#x22; # HTTP вход (порт 80)      - &#x22;traefik.http.routers.zerobyte.rule=Host(&#x60;zerobyte.stilicho.ru&#x60;)&#x22; # Маршрутизация по домену      - &#x22;traefik.http.middlewares.zerobyte-https-redirect.redirectscheme.scheme=https&#x22; # Редирект HTTP → HTTPS      - &#x22;traefik.http.routers.zerobyte.middlewares=zerobyte-https-redirect&#x22; # Применение редиректа      - &#x22;traefik.http.routers.zerobyte-secure.entrypoints=websecure&#x22; # HTTPS вход (порт 443)      - &#x22;traefik.http.routers.zerobyte-secure.rule=Host(&#x60;zerobyte.stilicho.ru&#x60;)&#x22; # HTTPS правило маршрутизации      - &#x22;traefik.http.routers.zerobyte-secure.tls=true&#x22; # Включение TLS (HTTPS)      - &#x22;traefik.http.routers.zerobyte-secure.tls.certresolver=cloudflare&#x22; # Выпуск сертификата через Cloudflare      - &#x22;traefik.http.routers.zerobyte-secure.service=zerobyte&#x22; # Привязка к сервису      - &#x22;traefik.http.services.zerobyte.loadbalancer.server.port=4096&#x22; # Внутренний порт приложения в контейнере      - &#x22;traefik.docker.network=proxy&#x22; # Указание сети для Traefiknetworks: # Объявление сетей  proxy: # Имя сети    external: true # Сеть уже создана (Docker Compose не будет ее создавать)"><div></div></button></div></figure></div>
+<div class="phl-callout" data-callout="warning">
+<div class="phl-callout-title"><span class="phl-callout-icon" aria-hidden="true"></span><span class="phl-callout-title-text">Внимание</span></div>
+<div class="phl-callout-content">
+<p>Раздел cap_add и devices дают излишние права. Используйте их только в случае, если понимаете возможные последствия. Например, в моем случае без указанных параметров не было возможности подключиться к SMB-шаре на TrueNAS.</p>
+</div>
+</div>
+<p>Несколько важных моментов по этому файлу:</p>
+<ul>
+<li><strong>APP_SECRET</strong> шифрует хранящиеся в базе Zerobyte секреты - доступы к хранилищам, пароли и т.п. Нужна случайная строка от 32 символов, сгенерировать ее можно командой <code>openssl rand -hex 32</code>. Не копируйте значение из чужих примеров и держите его в <code>.env</code>, а не прямо в compose.</li>
+<li><strong>Права контейнера.</strong> В актуальном официальном примере для работы с удаленными шарами нужны только <code>cap_add: SYS_ADMIN</code> и <code>/dev/fuse</code>. <code>SYS_PTRACE</code> и отключение seccomp/AppArmor там не используются - если у вас все монтируется и без них, лучше их убрать. А если бэкапите только локальные папки, можно убрать и <code>SYS_ADMIN</code> с <code>/dev/fuse</code>: документация описывает такой упрощенный вариант отдельно.</li>
+<li><strong>Не бэкапьте Zerobyte самим собой.</strong> В примере в <code>/mydata</code> монтируется вся папка <code>/home/stilicho/docker</code>, а внутри нее лежит и <code>/home/stilicho/docker/zerobyte</code> - база самого Zerobyte и локальные репозитории (<code>/var/lib/zerobyte/repositories</code>). Если выбрать <code>/mydata</code> целиком, бэкап начнет копировать сам себя. Папку <code>zerobyte</code> стоит исключить или выбирать в задании конкретные подпапки.</li>
+<li><strong><code>/var/lib/zerobyte</code> должен лежать на локальном диске.</strong> Документация прямо предупреждает: не указывайте для него сетевую шару - будут проблемы с правами и сильно упадет производительность.</li>
+<li><strong>Не выставляйте Zerobyte в интернет.</strong> Авторы проекта настоятельно не рекомендуют делать его доступным снаружи. <a href="https://prohomelab.com/posts/traefik-in-docker/">Traefik</a> здесь нужен для HTTPS и доступа по поддомену внутри своей сети, а не для публикации наружу.</li>
+</ul>
+<hr>
+<h2 id="работа-с-приложением">Работа с приложением</h2>
+<p>Приложение достаточно легковесное, образ быстро скачивается и так же быстро разворачивается.
+После этого переходим по поддоменному имени, которое мы присвоили нашему приложению, в моем случае - это <code>zerobyte.stilicho.ru</code>.</p>
+<p>Нас приветствует окно первичной регистрации, где мы должны задать значения логина и пароля администратора, указать адрес электронной почты и скачать recovery key для восстановления из резервной копии (в случае если такое потребуется).</p>
+<p><img alt="Окно регистрации администратора Zerobyte" loading="lazy" decoding="async" width="2549" height="1275" src="https://prohomelab.com/_astro/0.S1rF9h12_2rMuMc.webp"></p>
+<p><img alt="Окно скачивания ключа восстановления (Recovery Key) с подтверждением пароля" loading="lazy" decoding="async" width="2553" height="1292" src="https://prohomelab.com/_astro/1.DR3_YEsw_fc7Fp.webp"></p>
+<div class="phl-callout" data-callout="important">
+<div class="phl-callout-title"><span class="phl-callout-icon" aria-hidden="true"></span><span class="phl-callout-title-text">Важно</span></div>
+<div class="phl-callout-content">
+<p>Recovery key - это файл <code>restic.pass</code>, то есть пароль restic, которым шифруются все репозитории, созданные в Zerobyte. Без него зашифрованные бэкапы не открыть. Храните его вне сервера, который бэкапите, например в менеджере паролей вроде <a href="https://prohomelab.com/posts/vaultwarden/">Vaultwarden</a>. Иначе ключ от сейфа окажется заперт в самом сейфе.</p>
+</div>
+</div>
+<p>Нас приветствует приятный ретро интерфейс (угловатый, как мой Мерседес W124) в красно-черных тонах. Если вы ситх, а вдобавок еще и любитель ретро, то этот интерфейс вам очень понравится.</p>
+<p><img alt="Главный экран Zerobyte: раздел Volumes, пока без единого тома" loading="lazy" decoding="async" width="2467" height="1244" src="https://prohomelab.com/_astro/2.C8BIfIy4_1nfqRv.webp"></p>
+<p>Так как в начале статьи есть ссылка на мой видеообзор, то с вашего позволения ниже я ограничусь кратким описанием меню.</p>
+<p>Как я рассказывал в видео, пользователь должен настроить источник данных и целевое хранилище для бэкапов.</p>
+<p>Соответственно, раздел <code>Volumes</code> - это то, что мы будем бэкапить и откуда берутся файлы.</p>
+<p><img alt="Создание тома с выбором backend: Directory, NFS, SMB, WebDAV, SFTP, rclone" loading="lazy" decoding="async" width="2554" height="1251" src="https://prohomelab.com/_astro/3.DlcKBMS4_Z170DSn.webp"></p>
+<p>Раздел <code>Repositories</code> отвечает за настройку целевого хранилища, куда уходят копии.</p>
+<p><img alt="Создание репозитория с выбором backend: Local, S3, Cloudflare R2, Google Cloud Storage, Azure Blob Storage, REST Server, SFTP, rclone" loading="lazy" decoding="async" width="2544" height="1270" src="https://prohomelab.com/_astro/4.B90OaUpo_1WTYu0.webp"></p>
+<p>В разделе <code>Backups</code> задается расписание, время запуска, политика хранения и пути для бэкапа.</p>
+<p><img alt="Создание задачи резервного копирования: имя, репозиторий, частота, время выполнения, пути для бекапа" loading="lazy" decoding="async" width="2526" height="1291" src="https://prohomelab.com/_astro/5.DNhbhOWN_Zt9P30.webp"></p>
+<p>В разделе <code>Notifications</code> настраиваются уведомления о результатах заданий (поддерживаются Email, Telegram, <a href="https://prohomelab.com/posts/gotify-push-notifications/">Gotify</a>, Webhook и другие каналы).</p>
+<p><img alt="Создание уведомления с выбором типа: Email, Slack, Discord, Gotify, Ntfy, Pushover, Telegram, Webhook, Shoutrrr" loading="lazy" decoding="async" width="2541" height="1262" src="https://prohomelab.com/_astro/6.u4jVetMF_t4Axi.webp"></p>
+<p>Ну и в самом низу настройки администрирования.</p>
+<p><img alt="Раздел Settings → Account: профиль пользователя, смена пароля, recovery key" loading="lazy" decoding="async" width="2471" height="1250" src="https://prohomelab.com/_astro/7.BwTfgvla_1MLCHw.webp"></p>
+<hr>
+<h2 id="восстановление-данных">Восстановление данных</h2>
+<p>Бэкап, из которого ни разу не пробовали восстановиться, - это не бэкап, а надежда. Поэтому коротко о том, как достать данные обратно.</p>
+<h3 id="восстановление-через-интерфейс">Восстановление через интерфейс</h3>
+<p>Восстановление запускается из раздела <code>Backups</code>:</p>
+<ol>
+<li>Открываем задание, в котором лежат нужные данные.</li>
+<li>Выбираем snapshot за нужную дату.</li>
+<li>В файловом браузере отмечаем нужные файлы или папки. Если ничего не отмечать, восстановится весь просматриваемый snapshot.</li>
+<li>Выбираем, куда восстанавливать: <strong>Original location</strong> (на исходное место) или <strong>Custom location</strong> (в другую папку).</li>
+<li>Указываем, что делать с уже существующими файлами, и нажимаем <code>Restore</code>.</li>
+</ol>
+<p>Помимо восстановления на сервер, есть кнопка <strong>Download</strong> - она скачивает выбранный файл или папку прямо в браузер. Удобно, когда нужно быстро вытащить один-два файла себе на компьютер.</p>
+<p>Для Docker-сервисов надежнее восстанавливать не поверх рабочих файлов, а в отдельную папку (Custom location), проверить содержимое и уже потом переносить нужное. Это советует и сама документация Zerobyte. А если все-таки восстанавливаете на исходное место - сначала остановите контейнер, чьи файлы возвращаете, и убедитесь, что папка смонтирована в Zerobyte <strong>без</strong> <code>:ro</code>: бэкапить из read-only папки можно, а восстанавливать в нее - нет.</p>
+<h3 id="если-zerobyte-недоступен">Если Zerobyte недоступен</h3>
+<p>Здесь как раз выручает то, что Zerobyte - это надстройка над restic. Его репозитории - обычные репозитории restic, поэтому если сервер с Zerobyte умер, данные можно достать штатной утилитой <code>restic</code> с любой машины. Понадобятся только доступ к хранилищу и recovery key (<code>restic.pass</code>):</p>
+<div class="expressive-code"><figure class="frame is-terminal"><figcaption class="header"><span class="title"></span><span class="sr-only">Terminal window</span></figcaption><pre data-language="bash"><code><div class="ec-line"><div class="code"><span style="--0:#616972;--1:#99A0A6"># список snapshot-ов в репозитории</span></div></div><div class="ec-line"><div class="code"><span style="--0:#6F42C1;--1:#B392F0">restic</span><span style="--0:#24292E;--1:#E1E4E8"> </span><span style="--0:#005CC5;--1:#79B8FF">-r</span><span style="--0:#24292E;--1:#E1E4E8"> </span><span style="--0:#032F62;--1:#9ECBFF">/path/to/repository</span><span style="--0:#24292E;--1:#E1E4E8"> </span><span style="--0:#005CC5;--1:#79B8FF">--password-file</span><span style="--0:#24292E;--1:#E1E4E8"> </span><span style="--0:#032F62;--1:#9ECBFF">restic.pass</span><span style="--0:#24292E;--1:#E1E4E8"> </span><span style="--0:#032F62;--1:#9ECBFF">snapshots</span></div></div><div class="ec-line"><div class="code">
+</div></div><div class="ec-line"><div class="code"><span style="--0:#616972;--1:#99A0A6"># восстановить последний snapshot в отдельную папку</span></div></div><div class="ec-line"><div class="code"><span style="--0:#6F42C1;--1:#B392F0">restic</span><span style="--0:#24292E;--1:#E1E4E8"> </span><span style="--0:#005CC5;--1:#79B8FF">-r</span><span style="--0:#24292E;--1:#E1E4E8"> </span><span style="--0:#032F62;--1:#9ECBFF">/path/to/repository</span><span style="--0:#24292E;--1:#E1E4E8"> </span><span style="--0:#005CC5;--1:#79B8FF">--password-file</span><span style="--0:#24292E;--1:#E1E4E8"> </span><span style="--0:#032F62;--1:#9ECBFF">restic.pass</span><span style="--0:#24292E;--1:#E1E4E8"> </span><span style="--0:#032F62;--1:#9ECBFF">restore</span><span style="--0:#24292E;--1:#E1E4E8"> </span><span style="--0:#032F62;--1:#9ECBFF">latest</span><span style="--0:#24292E;--1:#E1E4E8"> </span><span style="--0:#005CC5;--1:#79B8FF">--target</span><span style="--0:#24292E;--1:#E1E4E8"> </span><span style="--0:#032F62;--1:#9ECBFF">/tmp/restore</span></div></div></code></pre><div class="copy"><div aria-live="polite"></div><button title="Copy to clipboard" data-copied="Copied!" data-code="restic -r /path/to/repository --password-file restic.pass snapshotsrestic -r /path/to/repository --password-file restic.pass restore latest --target /tmp/restore"><div></div></button></div></figure></div>
+<p>Для S3, SFTP и других хранилищ вместо локального пути указывается адрес репозитория в формате restic (например, <code>s3:...</code> или <code>sftp:...</code>) и соответствующие доступы.</p>
+<h3 id="проверка-бэкапов">Проверка бэкапов</h3>
+<p>Раз в какое-то время стоит делать <strong>пробное восстановление</strong>: взять пару папок, развернуть их в отдельную директорию и проверить, что файлы открываются и не битые. Лучше потратить пару минут на тест сейчас, чем выяснять в момент аварии, что из архивов ничего не читается.</p>]]></content:encoded>
+    </item>
+    <item>
+      <title>Duplicati - резервное копирование с шифрованием для домашнего сервера</title>
+      <link>https://prohomelab.com/posts/duplicati/</link>
+      <guid isPermaLink="true">https://prohomelab.com/posts/duplicati/</guid>
+      <pubDate>Fri, 17 Apr 2026 00:00:00 GMT</pubDate>
+      <dc:creator>Stilicho2011</dc:creator>
+      <category>Backup</category>
+      <category>Backup</category>
+      <category>Docker</category>
+      <category>Self-Hosting</category>
+      <category>Duplicati</category>
+      <description>Пошаговая инструкция по установке и настройке Duplicati для автоматических зашифрованных бэкапов на домашнем сервере или в облако</description>
+      <content:encoded><![CDATA[<div class="phl-callout" data-callout="tip">
+<div class="phl-callout-title"><span class="phl-callout-icon" aria-hidden="true"></span><span class="phl-callout-title-text">Совет</span></div>
+<div class="phl-callout-content">
+<p>Если вам понравилась эта статья, вы можете стать спонсором на <a href="https://boosty.to/stilicho2011">Boosty</a>.</p>
+</div>
+</div>
+<h2 id="duplicati--docker---автоматические-бэкапы-за-10-минут">Duplicati + Docker - автоматические бэкапы за 10 минут</h2>
+<p>Резервное копирование в домашнем <a href="https://prohomelab.com/posts/homelabbing/">homelab</a> - это страховка не столько самих файлов, сколько вашего времени: поднимать сервисы с нуля почти всегда дольше и дороже. <strong>Duplicati</strong> закрывает эту задачу для отдельных сервисов и Docker-томов: ставится одним контейнером, шифрует данные на клиенте и умеет складывать копии как на локальный диск или NAS, так и в облако.</p>
+<div class="phl-callout" data-callout="note">
+<div class="phl-callout-title"><span class="phl-callout-icon" aria-hidden="true"></span><span class="phl-callout-title-text">Заметка</span></div>
+<div class="phl-callout-content">
+<p>Если вы используете Proxmox VE, посмотрите <a href="https://prohomelab.com/posts/proxmox-backup-server-4-2-installation-guide/">Proxmox Backup Server</a> для бэкапа виртуальных машин и LXC-контейнеров целиком. А если ближе архитектура на базе restic - взгляните на <a href="https://prohomelab.com/posts/zerobyte/">Zerobyte</a>.</p>
+</div>
+</div>
+<h2 id="что-умеет-duplicati">Что умеет Duplicati</h2>
+<p><strong><a href="https://duplicati.com/">Duplicati</a></strong> - open-source система резервного копирования со встроенным движком, планировщиком и веб-панелью. Работает практически с любым целевым хранилищем: S3, Backblaze B2, Google Drive, WebDAV, FTP/SFTP, локальными дисками и NAS.</p>
+<p>Ключевые особенности:</p>
+<ul>
+<li><strong>Шифрование на клиенте.</strong> Данные шифруются по алгоритму AES-256 с защитой парольной фразой еще до отправки, поэтому облачный провайдер не сможет прочитать ваши файлы и обучать на них свои ИИ-модели.</li>
+<li><strong>Блочная дедупликация и инкрементальные копии.</strong> Duplicati режет данные на блоки и дописывает только изменения - это экономит место на диске и ускоряет повторные прогоны.</li>
+<li><strong>Web-интерфейс.</strong> Все задания, расписание, проверка состояния и восстановление настраиваются в браузере. Конечно, администраторы со стажем могут кривить рот - мол, графический интерфейс это «пошло». Но не поддавайтесь на провокации. Интерфейс - это нормально. Если, конечно, его не школьник рисовал.</li>
+</ul>
+<hr>
+<h2 id="установка---docker-compose-файл-из-видео">Установка - docker-compose файл из видео</h2>
+<p>За основу я взял образ (сборку) от <a href="https://hub.docker.com/r/linuxserver/duplicati">linuxserver.io</a> как наиболее user-friendly вариант для homelab.</p>
+<div class="expressive-code"><link rel="stylesheet" href="https://prohomelab.com/_astro/ec.otfqh.css"><figure class="frame has-title"><figcaption class="header"><span class="title">yaml</span></figcaption><pre data-language="yaml"><code><div class="ec-line"><div class="code"><span style="--0:#1E7734;--1:#85E89D">services</span><span style="--0:#24292E;--1:#E1E4E8">:   </span><span style="--0:#616972;--1:#99A0A6"># Раздел для описания всех сервисов Docker</span></div></div><div class="ec-line"><div class="code"><span class="indent">  </span><span style="--0:#1E7734;--1:#85E89D">duplicati</span><span style="--0:#24292E;--1:#E1E4E8">:   </span><span style="--0:#616972;--1:#99A0A6"># Имя сервиса</span></div></div><div class="ec-line"><div class="code"><span class="indent">    </span><span style="--0:#1E7734;--1:#85E89D">image</span><span style="--0:#24292E;--1:#E1E4E8">: </span><span style="--0:#032F62;--1:#9ECBFF">lscr.io/linuxserver/duplicati:latest</span><span style="--0:#24292E;--1:#E1E4E8">   </span><span style="--0:#616972;--1:#99A0A6"># Образ Docker, последняя версия Duplicati от LinuxServer</span></div></div><div class="ec-line"><div class="code"><span class="indent">    </span><span style="--0:#1E7734;--1:#85E89D">container_name</span><span style="--0:#24292E;--1:#E1E4E8">: </span><span style="--0:#032F62;--1:#9ECBFF">duplicati</span><span style="--0:#24292E;--1:#E1E4E8">   </span><span style="--0:#616972;--1:#99A0A6"># Имя контейнера в Docker</span></div></div><div class="ec-line"><div class="code"><span class="indent">    </span><span style="--0:#1E7734;--1:#85E89D">hostname</span><span style="--0:#24292E;--1:#E1E4E8">: </span><span style="--0:#032F62;--1:#9ECBFF">duplicati</span><span style="--0:#24292E;--1:#E1E4E8">   </span><span style="--0:#616972;--1:#99A0A6"># Имя хоста внутри контейнера</span></div></div><div class="ec-line"><div class="code"><span class="indent">    </span><span style="--0:#1E7734;--1:#85E89D">entrypoint</span><span style="--0:#24292E;--1:#E1E4E8">:   </span><span style="--0:#616972;--1:#99A0A6"># Переопределение точки входа контейнера</span></div></div><div class="ec-line"><div class="code"><span class="indent"><span style="--0:#24292E;--1:#E1E4E8">      </span></span><span style="--0:#24292E;--1:#E1E4E8">- </span><span style="--0:#032F62;--1:#9ECBFF">/init</span><span style="--0:#24292E;--1:#E1E4E8">   </span><span style="--0:#616972;--1:#99A0A6"># Используется скрипт /init, предоставляемый образом LinuxServer</span></div></div><div class="ec-line"><div class="code"><span class="indent">    </span><span style="--0:#616972;--1:#99A0A6">#ports:   # Публикация портов контейнера на хосте</span></div></div><div class="ec-line"><div class="code"><span class="indent">    </span><span style="--0:#616972;--1:#99A0A6">#  - 8200:8200 # MGMT UI - интерфейс управления Duplicati будет доступен на порту 8200</span></div></div><div class="ec-line"><div class="code"><span class="indent">    </span><span style="--0:#616972;--1:#99A0A6">#expose:   # Порт, который будет виден другим контейнерам в сети Docker</span></div></div><div class="ec-line"><div class="code"><span class="indent">    </span><span style="--0:#616972;--1:#99A0A6">#  - 8200</span></div></div><div class="ec-line"><div class="code"><span class="indent">    </span><span style="--0:#1E7734;--1:#85E89D">environment</span><span style="--0:#24292E;--1:#E1E4E8">:   </span><span style="--0:#616972;--1:#99A0A6"># Переменные окружения для контейнера</span></div></div><div class="ec-line"><div class="code"><span class="indent"><span style="--0:#24292E;--1:#E1E4E8">      </span></span><span style="--0:#24292E;--1:#E1E4E8">- </span><span style="--0:#032F62;--1:#9ECBFF">PUID=0</span><span style="--0:#24292E;--1:#E1E4E8">   </span><span style="--0:#616972;--1:#99A0A6"># UID пользователя внутри контейнера (0 = root, обычно для теста/администрирования)</span></div></div><div class="ec-line"><div class="code"><span class="indent"><span style="--0:#24292E;--1:#E1E4E8">      </span></span><span style="--0:#24292E;--1:#E1E4E8">- </span><span style="--0:#032F62;--1:#9ECBFF">PGID=1000</span><span style="--0:#24292E;--1:#E1E4E8">   </span><span style="--0:#616972;--1:#99A0A6"># GID группы внутри контейнера (должен соответствовать вашей группе на хосте)</span></div></div><div class="ec-line"><div class="code"><span class="indent"><span style="--0:#24292E;--1:#E1E4E8">      </span></span><span style="--0:#24292E;--1:#E1E4E8">- </span><span style="--0:#032F62;--1:#9ECBFF">TZ=Europe/Moscow</span><span style="--0:#24292E;--1:#E1E4E8">   </span><span style="--0:#616972;--1:#99A0A6"># Часовой пояс для контейнера</span></div></div><div class="ec-line"><div class="code"><span class="indent"><span style="--0:#24292E;--1:#E1E4E8">      </span></span><span style="--0:#24292E;--1:#E1E4E8">- </span><span style="--0:#032F62;--1:#9ECBFF">SETTINGS_ENCRYPTION_KEY=&#x3C;длинная_случайная_строка></span><span style="--0:#24292E;--1:#E1E4E8"> </span><span style="--0:#616972;--1:#99A0A6"># Ключ шифрования настроек Duplicati (обязателен)</span></div></div><div class="ec-line"><div class="code"><span class="indent"><span style="--0:#24292E;--1:#E1E4E8">      </span></span><span style="--0:#24292E;--1:#E1E4E8">- </span><span style="--0:#032F62;--1:#9ECBFF">DUPLICATI__WEBSERVICE_PASSWORD=&#x3C;пароль_веб_интерфейса></span><span style="--0:#24292E;--1:#E1E4E8"> </span><span style="--0:#616972;--1:#99A0A6"># Пароль для веб-интерфейса (изменить обязательно!)</span></div></div><div class="ec-line"><div class="code"><span class="indent">    </span><span style="--0:#1E7734;--1:#85E89D">restart</span><span style="--0:#24292E;--1:#E1E4E8">: </span><span style="--0:#032F62;--1:#9ECBFF">unless-stopped</span><span style="--0:#24292E;--1:#E1E4E8">   </span><span style="--0:#616972;--1:#99A0A6"># Контейнер автоматически перезапустится, если он упадет, кроме явной остановки</span></div></div><div class="ec-line"><div class="code"><span class="indent">    </span><span style="--0:#1E7734;--1:#85E89D">volumes</span><span style="--0:#24292E;--1:#E1E4E8">:   </span><span style="--0:#616972;--1:#99A0A6"># Монтирование директорий хоста в контейнер</span></div></div><div class="ec-line"><div class="code"><span class="indent"><span style="--0:#24292E;--1:#E1E4E8">      </span></span><span style="--0:#24292E;--1:#E1E4E8">- </span><span style="--0:#032F62;--1:#9ECBFF">/home/stilicho/docker/duplicati/backups:/backups</span><span style="--0:#24292E;--1:#E1E4E8">   </span><span style="--0:#616972;--1:#99A0A6"># Директория для хранения бэкапов</span></div></div><div class="ec-line"><div class="code"><span class="indent"><span style="--0:#24292E;--1:#E1E4E8">      </span></span><span style="--0:#24292E;--1:#E1E4E8">- </span><span style="--0:#032F62;--1:#9ECBFF">/home/stilicho/docker/duplicati/config:/config</span><span style="--0:#24292E;--1:#E1E4E8">   </span><span style="--0:#616972;--1:#99A0A6"># Конфигурация и настройки Duplicati</span></div></div><div class="ec-line"><div class="code"><span class="indent"><span style="--0:#24292E;--1:#E1E4E8">      </span></span><span style="--0:#24292E;--1:#E1E4E8">- </span><span style="--0:#032F62;--1:#9ECBFF">/home/stilicho/docker:/source</span><span style="--0:#24292E;--1:#E1E4E8"> </span><span style="--0:#616972;--1:#99A0A6"># Директория с исходными файлами для бэкапа (можно изменить)</span></div></div><div class="ec-line"><div class="code"><span class="indent">    </span><span style="--0:#1E7734;--1:#85E89D">networks</span><span style="--0:#24292E;--1:#E1E4E8">:   </span><span style="--0:#616972;--1:#99A0A6"># Сеть Docker, в которой будет работать контейнер</span></div></div><div class="ec-line"><div class="code"><span class="indent"><span style="--0:#24292E;--1:#E1E4E8">      </span></span><span style="--0:#24292E;--1:#E1E4E8">- </span><span style="--0:#032F62;--1:#9ECBFF">proxy</span></div></div><div class="ec-line"><div class="code"><span class="indent">    </span><span style="--0:#1E7734;--1:#85E89D">labels</span><span style="--0:#24292E;--1:#E1E4E8">:   </span><span style="--0:#616972;--1:#99A0A6"># Метки для Traefik (обратного прокси)</span></div></div><div class="ec-line"><div class="code"><span class="indent"><span style="--0:#24292E;--1:#E1E4E8">      </span></span><span style="--0:#24292E;--1:#E1E4E8">- </span><span style="--0:#032F62;--1:#9ECBFF">"traefik.enable=true"</span><span style="--0:#24292E;--1:#E1E4E8">   </span><span style="--0:#616972;--1:#99A0A6"># Включить обработку Traefik для этого контейнера</span></div></div><div class="ec-line"><div class="code"><span class="indent"><span style="--0:#24292E;--1:#E1E4E8">      </span></span><span style="--0:#24292E;--1:#E1E4E8">- </span><span style="--0:#032F62;--1:#9ECBFF">"traefik.docker.network=proxy"</span><span style="--0:#24292E;--1:#E1E4E8">   </span><span style="--0:#616972;--1:#99A0A6"># Использовать сеть proxy для Traefik</span></div></div><div class="ec-line"><div class="code"><span class="indent"><span style="--0:#24292E;--1:#E1E4E8">      </span></span><span style="--0:#24292E;--1:#E1E4E8">- </span><span style="--0:#032F62;--1:#9ECBFF">"traefik.http.routers.duplicati.entrypoints=web"</span><span style="--0:#24292E;--1:#E1E4E8">   </span><span style="--0:#616972;--1:#99A0A6"># Входной пункт Traefik (порт 80)</span></div></div><div class="ec-line"><div class="code"><span class="indent"><span style="--0:#24292E;--1:#E1E4E8">      </span></span><span style="--0:#24292E;--1:#E1E4E8">- </span><span style="--0:#032F62;--1:#9ECBFF">"traefik.http.routers.duplicati.rule=Host(`duplicati.stilicho.ru`)"</span><span style="--0:#24292E;--1:#E1E4E8">   </span><span style="--0:#616972;--1:#99A0A6"># Домен, по которому доступен сервис</span></div></div><div class="ec-line"><div class="code"><span class="indent"><span style="--0:#24292E;--1:#E1E4E8">      </span></span><span style="--0:#24292E;--1:#E1E4E8">- </span><span style="--0:#032F62;--1:#9ECBFF">"traefik.http.middlewares.duplicati-https-redirect.redirectscheme.scheme=https"</span><span style="--0:#24292E;--1:#E1E4E8">   </span><span style="--0:#616972;--1:#99A0A6"># Перенаправление HTTP -> HTTPS</span></div></div><div class="ec-line"><div class="code"><span class="indent"><span style="--0:#24292E;--1:#E1E4E8">      </span></span><span style="--0:#24292E;--1:#E1E4E8">- </span><span style="--0:#032F62;--1:#9ECBFF">"traefik.http.routers.duplicati.middlewares=duplicati-https-redirect"</span><span style="--0:#24292E;--1:#E1E4E8">   </span><span style="--0:#616972;--1:#99A0A6"># Подключаем middleware для редиректа</span></div></div><div class="ec-line"><div class="code"><span class="indent"><span style="--0:#24292E;--1:#E1E4E8">      </span></span><span style="--0:#24292E;--1:#E1E4E8">- </span><span style="--0:#032F62;--1:#9ECBFF">"traefik.http.routers.duplicati-secure.entrypoints=websecure"</span><span style="--0:#24292E;--1:#E1E4E8">   </span><span style="--0:#616972;--1:#99A0A6"># HTTPS маршрут Traefik (порт 443)</span></div></div><div class="ec-line"><div class="code"><span class="indent"><span style="--0:#24292E;--1:#E1E4E8">      </span></span><span style="--0:#24292E;--1:#E1E4E8">- </span><span style="--0:#032F62;--1:#9ECBFF">"traefik.http.routers.duplicati-secure.rule=Host(`duplicati.stilicho.ru`)"</span><span style="--0:#24292E;--1:#E1E4E8">   </span><span style="--0:#616972;--1:#99A0A6"># Домен HTTPS</span></div></div><div class="ec-line"><div class="code"><span class="indent"><span style="--0:#24292E;--1:#E1E4E8">      </span></span><span style="--0:#24292E;--1:#E1E4E8">- </span><span style="--0:#032F62;--1:#9ECBFF">"traefik.http.routers.duplicati-secure.tls=true"</span><span style="--0:#24292E;--1:#E1E4E8">   </span><span style="--0:#616972;--1:#99A0A6"># Включаем TLS</span></div></div><div class="ec-line"><div class="code"><span class="indent"><span style="--0:#24292E;--1:#E1E4E8">      </span></span><span style="--0:#24292E;--1:#E1E4E8">- </span><span style="--0:#032F62;--1:#9ECBFF">"traefik.http.routers.duplicati-secure.tls.certresolver=cloudflare"</span><span style="--0:#24292E;--1:#E1E4E8">   </span><span style="--0:#616972;--1:#99A0A6"># Используем Cloudflare для генерации сертификата</span></div></div><div class="ec-line"><div class="code"><span class="indent"><span style="--0:#24292E;--1:#E1E4E8">      </span></span><span style="--0:#24292E;--1:#E1E4E8">- </span><span style="--0:#032F62;--1:#9ECBFF">"traefik.http.routers.duplicati-secure.service=duplicati"</span><span style="--0:#24292E;--1:#E1E4E8">   </span><span style="--0:#616972;--1:#99A0A6"># Назначаем сервис для маршрута</span></div></div><div class="ec-line"><div class="code"><span class="indent"><span style="--0:#24292E;--1:#E1E4E8">      </span></span><span style="--0:#24292E;--1:#E1E4E8">- </span><span style="--0:#032F62;--1:#9ECBFF">"traefik.http.services.duplicati.loadbalancer.server.port=8200"</span><span style="--0:#24292E;--1:#E1E4E8">   </span><span style="--0:#616972;--1:#99A0A6"># Порт сервиса внутри контейнера для Traefik</span></div></div><div class="ec-line"><div class="code"><span class="indent">      </span><span style="--0:#616972;--1:#99A0A6">#- traefik.http.routers.duplicati.middlewares=ipwhitelist@file   # (закомментировано) пример ограничения по IP</span></div></div><div class="ec-line"><div class="code">
+</div></div><div class="ec-line"><div class="code"><span style="--0:#1E7734;--1:#85E89D">networks</span><span style="--0:#24292E;--1:#E1E4E8">:   </span><span style="--0:#616972;--1:#99A0A6"># Раздел для описания сетей</span></div></div><div class="ec-line"><div class="code"><span class="indent">    </span><span style="--0:#1E7734;--1:#85E89D">proxy</span><span style="--0:#24292E;--1:#E1E4E8">:   </span><span style="--0:#616972;--1:#99A0A6"># Сеть с именем proxy</span></div></div><div class="ec-line"><div class="code"><span class="indent">        </span><span style="--0:#1E7734;--1:#85E89D">external</span><span style="--0:#24292E;--1:#E1E4E8">: </span><span style="--0:#005CC5;--1:#79B8FF">true</span><span style="--0:#24292E;--1:#E1E4E8">   </span><span style="--0:#616972;--1:#99A0A6"># Используем внешнюю сеть Docker, созданную заранее (например для Traefik)</span></div></div></code></pre><div class="copy"><div aria-live="polite"></div><button title="Copy to clipboard" data-copied="Copied!" data-code="services:   # Раздел для описания всех сервисов Docker  duplicati:   # Имя сервиса    image: lscr.io/linuxserver/duplicati:latest   # Образ Docker, последняя версия Duplicati от LinuxServer    container_name: duplicati   # Имя контейнера в Docker    hostname: duplicati   # Имя хоста внутри контейнера    entrypoint:   # Переопределение точки входа контейнера      - /init   # Используется скрипт /init, предоставляемый образом LinuxServer    #ports:   # Публикация портов контейнера на хосте    #  - 8200:8200 # MGMT UI - интерфейс управления Duplicati будет доступен на порту 8200    #expose:   # Порт, который будет виден другим контейнерам в сети Docker    #  - 8200    environment:   # Переменные окружения для контейнера      - PUID=0   # UID пользователя внутри контейнера (0 = root, обычно для теста/администрирования)      - PGID=1000   # GID группы внутри контейнера (должен соответствовать вашей группе на хосте)      - TZ=Europe/Moscow   # Часовой пояс для контейнера      - SETTINGS_ENCRYPTION_KEY=<длинная_случайная_строка> # Ключ шифрования настроек Duplicati (обязателен)      - DUPLICATI__WEBSERVICE_PASSWORD=<пароль_веб_интерфейса> # Пароль для веб-интерфейса (изменить обязательно!)    restart: unless-stopped   # Контейнер автоматически перезапустится, если он упадет, кроме явной остановки    volumes:   # Монтирование директорий хоста в контейнер      - /home/stilicho/docker/duplicati/backups:/backups   # Директория для хранения бэкапов      - /home/stilicho/docker/duplicati/config:/config   # Конфигурация и настройки Duplicati      - /home/stilicho/docker:/source # Директория с исходными файлами для бэкапа (можно изменить)    networks:   # Сеть Docker, в которой будет работать контейнер      - proxy    labels:   # Метки для Traefik (обратного прокси)      - &#x22;traefik.enable=true&#x22;   # Включить обработку Traefik для этого контейнера      - &#x22;traefik.docker.network=proxy&#x22;   # Использовать сеть proxy для Traefik      - &#x22;traefik.http.routers.duplicati.entrypoints=web&#x22;   # Входной пункт Traefik (порт 80)      - &#x22;traefik.http.routers.duplicati.rule=Host(&#x60;duplicati.stilicho.ru&#x60;)&#x22;   # Домен, по которому доступен сервис      - &#x22;traefik.http.middlewares.duplicati-https-redirect.redirectscheme.scheme=https&#x22;   # Перенаправление HTTP -> HTTPS      - &#x22;traefik.http.routers.duplicati.middlewares=duplicati-https-redirect&#x22;   # Подключаем middleware для редиректа      - &#x22;traefik.http.routers.duplicati-secure.entrypoints=websecure&#x22;   # HTTPS маршрут Traefik (порт 443)      - &#x22;traefik.http.routers.duplicati-secure.rule=Host(&#x60;duplicati.stilicho.ru&#x60;)&#x22;   # Домен HTTPS      - &#x22;traefik.http.routers.duplicati-secure.tls=true&#x22;   # Включаем TLS      - &#x22;traefik.http.routers.duplicati-secure.tls.certresolver=cloudflare&#x22;   # Используем Cloudflare для генерации сертификата      - &#x22;traefik.http.routers.duplicati-secure.service=duplicati&#x22;   # Назначаем сервис для маршрута      - &#x22;traefik.http.services.duplicati.loadbalancer.server.port=8200&#x22;   # Порт сервиса внутри контейнера для Traefik      #- traefik.http.routers.duplicati.middlewares=ipwhitelist@file   # (закомментировано) пример ограничения по IPnetworks:   # Раздел для описания сетей    proxy:   # Сеть с именем proxy        external: true   # Используем внешнюю сеть Docker, созданную заранее (например для Traefik)"><div></div></button></div></figure></div>
+<div class="phl-callout" data-callout="important">
+<div class="phl-callout-title"><span class="phl-callout-icon" aria-hidden="true"></span><span class="phl-callout-title-text">Важно</span></div>
+<div class="phl-callout-content">
+<ul>
+<li><strong>PUID=0</strong> означает root в контейнере. Для production лучше использовать непривилегированного пользователя.</li>
+<li><strong>SETTINGS_ENCRYPTION_KEY</strong> и <strong>DUPLICATI__WEBSERVICE_PASSWORD</strong> обязательно нужно менять на свои, иначе данные и веб-интерфейс небезопасны. <code>SETTINGS_ENCRYPTION_KEY</code> шифрует базу настроек Duplicati (там хранятся в том числе пароли к хранилищам и ключи шифрования бэкапов), по требованиям образа - не короче 8 символов, только буквы и цифры. Сгенерировать подходящий можно командой <code>openssl rand -hex 32</code>.</li>
+<li>Секция <code>entrypoint: /init</code> необязательна: у образов linuxserver.io <code>/init</code> и так является точкой входа по умолчанию.</li>
+<li>Бэкап «на живую» папки с базами данных (<a href="https://prohomelab.com/posts/postgres-p-2/">PostgreSQL</a>, MariaDB и т.п.) может оказаться несогласованным. Для таких сервисов надежнее делать дамп базы перед бэкапом или останавливать контейнер - в Duplicati для этого есть параметры <code>--run-script-before</code> и <code>--run-script-after</code>.</li>
+<li><strong>Не бэкапьте Duplicati самим собой.</strong> В <code>/source</code> монтируется весь <code>/home/stilicho/docker</code>, а внутри него лежат <code>/home/stilicho/docker/duplicati/backups</code> и <code>/home/stilicho/docker/duplicati/config</code>. Если выбрать <code>/source</code> целиком при локальном назначении <code>/backups</code>, следующие запуски начнут копировать собственные прошлые архивы и активную базу SQLite. Либо исключайте <code>/source/duplicati</code> в дереве источников (см. шаг ниже), либо монтируйте в <code>/source</code> только нужные папки.</li>
+<li><a href="https://prohomelab.com/posts/traefik-in-docker/">Traefik</a> labels управляют HTTPS и редиректами. Если Traefik еще не настроен - их можно удалить до настройки прокси.</li>
+<li>Пароли и другие чувствительные данные желательно выносить в отдельный файл окружения <code>.env</code>.</li>
+</ul>
+</div>
+</div>
+<h2 id="работа-с-приложением">Работа с приложением</h2>
+<p>Так как у меня есть видеообзор, в этой статье я остановлюсь только на ключевых деталях.</p>
+<p>После установки приложения переходим по поддоменному имени. Откроется окно приветствия, где нужно ввести пароль администратора, указанный в <code>docker-compose</code> файле.</p>
+<p><img alt="Экран входа в веб-интерфейс Duplicati - ввод пароля администратора" loading="lazy" decoding="async" width="2556" height="1288" src="https://prohomelab.com/_astro/0.cIYUohwA_BtNJ4.webp"></p>
+<p>Нас встречает довольно минималистичное меню с «выжигающим роговицу» светлым режимом. Ночной режим можно включить в разделе <code>Settings</code>.</p>
+<p><img alt="Главный экран Duplicati со списком бэкапов (пока пустой)" loading="lazy" decoding="async" width="2550" height="1267" src="https://prohomelab.com/_astro/1.ehqzJDvU_Z2dAzaX.webp"></p>
+<p>В разделе <code>Add backup</code> можно выбрать нужное действие: создать новый бэкап или восстановить его из конфигурационного файла (если он у вас есть).</p>
+<p><img alt="Экран Add backup: выбор создания нового бэкапа или импорта из файла" loading="lazy" decoding="async" width="2558" height="1229" src="https://prohomelab.com/_astro/2.GqMFTk9p_ZDG7qk.webp"></p>
+<p>Так как нам нужно создать бэкап, выбираем опцию <code>Add new backup</code>.</p>
+<p>В появившемся меню задаем необходимые параметры. При желании можно включить шифрование бэкапа.</p>
+<p><img alt="Общие настройки бэкапа: имя, описание и шифрование AES-256" loading="lazy" decoding="async" width="1086" height="826" src="https://prohomelab.com/_astro/3.CIvrach0_Z2uGgeS.webp"></p>
+<p>В следующих двух окнах выбираем:</p>
+<ul>
+<li>место хранения бэкапа</li>
+<li>используемый сервис</li>
+</ul>
+<p>В видео я выбрал <code>File system</code>, так как бэкапил демонстрационные файлы на примонтированное через <code>fstab</code> хранилище.</p>
+<p><img alt="Выбор типа хранилища назначения: File system, S3, SSH и другие" loading="lazy" decoding="async" width="1539" height="966" src="https://prohomelab.com/_astro/4.CyAWc-8u_1H9cPi.webp"></p>
+<p><img alt="Выбор пути в файловой системе для хранения бэкапа" loading="lazy" decoding="async" width="982" height="906" src="https://prohomelab.com/_astro/5.BBL92pZk_Z20YfdO.webp"></p>
+<p>Приложение предложит протестировать соединение.</p>
+<p><img alt="Диалог проверки подключения к хранилищу назначения" loading="lazy" decoding="async" width="1135" height="878" src="https://prohomelab.com/_astro/6.DmmWRmb-_1Wi4ja.webp"></p>
+<p>Если все в порядке, в следующем окне нужно выбрать файлы для резервного копирования.</p>
+<p>В нашем случае выбираем директорию <code>source</code>, так как она указана в <code>docker-compose</code> файле:</p>
+<p><img alt="Выбор директории source для резервного копирования" loading="lazy" decoding="async" width="2278" height="1227" src="https://prohomelab.com/_astro/7.BRzxDPzx_9SFSq.webp"></p>
+<div class="expressive-code"><figure class="frame has-title"><figcaption class="header"><span class="title">yaml</span></figcaption><pre data-language="yaml"><code><div class="ec-line"><div class="code"><span class="indent"> </span><span style="--0:#032F62;--1:#9ECBFF">/home/stilicho/docker:/source</span><span style="--0:#24292E;--1:#E1E4E8"> </span><span style="--0:#616972;--1:#99A0A6"># Директория с исходными файлами для бэкапа (можно изменить)</span></div></div></code></pre><div class="copy"><div aria-live="polite"></div><button title="Copy to clipboard" data-copied="Copied!" data-code=" /home/stilicho/docker:/source # Директория с исходными файлами для бэкапа (можно изменить)"><div></div></button></div></figure></div>
+<div class="phl-callout" data-callout="warning">
+<div class="phl-callout-title"><span class="phl-callout-icon" aria-hidden="true"></span><span class="phl-callout-title-text">Внимание</span></div>
+<div class="phl-callout-content">
+<p>На этом шаге обязательно раскройте <code>source</code> и <strong>исключите папку <code>duplicati</code></strong> (<code>/source/duplicati</code>), либо выберите только нужные подпапки сервисов. Иначе при локальном бэкапе в <code>/backups</code> Duplicati на следующих запусках начнет копировать <code>/source/duplicati/backups</code> (собственные архивы) и <code>/source/duplicati/config</code> (свою активную базу данных).</p>
+</div>
+</div>
+<p>Далее задаем расписание бэкапов.</p>
+<p><img alt="Настройка расписания бэкапов - ежедневный запуск в 13" loading="lazy" decoding="async" width="1235" height="756" src="https://prohomelab.com/_astro/8.CvNLVTiC_Z1L2xSp.webp"></p>
+<p>В следующем окне настраиваются дополнительные параметры: размер томов, количество хранимых копий и так далее.</p>
+<p><img alt="Дополнительные параметры бэкапа: размер тома и политика хранения" loading="lazy" decoding="async" width="1139" height="880" src="https://prohomelab.com/_astro/9.COzr6tAB_Z1msWzL.webp"></p>
+<p>После завершения настройки в разделе <code>Home</code> появятся ваши задания для резервного копирования.</p>
+<p><img alt="Созданное задание резервного копирования в списке My backups" loading="lazy" decoding="async" width="2251" height="1007" src="https://prohomelab.com/_astro/10.B7QouBt5_Z1U1EXw.webp"></p>
+<h2 id="восстановление-и-проверка-бэкапов">Восстановление и проверка бэкапов</h2>
+<p>Бэкап, из которого ни разу не пробовали восстановиться, - это не бэкап, а надежда. Поэтому пройдемся по восстановлению хотя бы кратко, а наглядно весь процесс показан в видео.</p>
+<h3 id="откуда-восстанавливать">Откуда восстанавливать</h3>
+<p>Восстановление запускается из раздела <code>Restore</code>. Вариантов три:</p>
+<ul>
+<li><strong>Из существующего задания.</strong> Если задание есть в списке - просто выбираем его. Это самый быстрый вариант: информацию о файлах Duplicati берет из своей локальной базы, а не выкачивает из хранилища.</li>
+<li><strong>Restore from configuration</strong> - если у вас есть экспортированный файл конфигурации задания (о нем ниже).</li>
+<li><strong>Direct restore from backup files</strong> - вариант на случай, когда сервер умер вместе с Duplicati, и вы ставите его с нуля. Указываем то же хранилище, что и при создании бэкапа, проверяем подключение кнопкой <code>Test connection</code> и вводим пароль шифрования. Работает медленнее: Duplicati приходится скачать и разобрать часть данных из хранилища, чтобы понять, какие там есть версии.</li>
+</ul>
+<div class="phl-callout" data-callout="warning">
+<div class="phl-callout-title"><span class="phl-callout-icon" aria-hidden="true"></span><span class="phl-callout-title-text">Внимание</span></div>
+<div class="phl-callout-content">
+<p>Без пароля шифрования восстановить зашифрованный бэкап невозможно - никак. Храните его не на том же сервере, который бэкапите, а, например, в менеджере паролей вроде <a href="https://prohomelab.com/posts/vaultwarden/">Vaultwarden</a>. Иначе получится классика: пароль от сейфа лежит внутри сейфа.</p>
+</div>
+</div>
+<h3 id="выбор-версии-файлов-и-параметров">Выбор версии, файлов и параметров</h3>
+<p>Дальше Duplicati показывает список версий бэкапа (по умолчанию - самую свежую). Выбираем нужную версию, отмечаем файлы или папки и переходим к параметрам восстановления:</p>
+<ul>
+<li>восстановить файлы на исходное место или в другую папку;</li>
+<li>если целевая папка не пустая - можно не перезаписывать файлы, а сохранить рядом копии с меткой времени в имени;</li>
+<li>права доступа к файлам по умолчанию <strong>не</strong> восстанавливаются: пользователей и групп с исходной машины на новой может не оказаться.</li>
+</ul>
+<p>Для Docker-сервисов надежнее восстанавливать не поверх рабочих файлов, а в отдельную папку, например в <code>/backups/restore</code> (на хосте это <code>/home/stilicho/docker/duplicati/backups/restore</code>), и уже оттуда переносить нужное. А если все-таки восстанавливаете на исходное место - сначала остановите контейнер, файлы которого возвращаете, иначе сервис может перезаписать их прямо в процессе.</p>
+<h3 id="экспорт-конфигурации-задания">Экспорт конфигурации задания</h3>
+<p>Конфигурацию каждого задания стоит сохранить отдельно от сервера. Раскрываем задание в списке, нажимаем <code>Export...</code> и выбираем <code>To File</code>. В файл попадают и доступы к хранилищу, и пароль шифрования бэкапа, поэтому при экспорте либо снимаем галочку <code>Export passwords</code> (и тогда храним пароли отдельно), либо шифруем сам файл надежным паролем. Восстановить задание из такого файла можно через <code>Add backup</code> → <code>Import from file</code>.</p>
+<h3 id="проверка-бэкапов">Проверка бэкапов</h3>
+<p>После каждого бэкапа Duplicati скачивает из хранилища несколько случайных файлов и проверяет их целостность. По умолчанию это по одному файлу каждого типа, количество меняется параметрами <code>--backup-test-samples</code> и <code>--backup-test-percentage</code>.</p>
+<p>Но такая проверка говорит только о том, что файлы в хранилище не повреждены, а не о том, что из них соберутся ваши данные. Поэтому раз в какое-то время стоит делать <strong>пробное восстановление</strong>: взять пару папок, восстановить их в отдельную папку и убедиться, что внутри то, что нужно. Это пара минут, которые однажды сэкономят очень много нервов.</p>
+<p>На совсем плохой случай, когда сам Duplicati запустить не получается, у проекта есть <a href="https://docs.duplicati.com/technical-details/understanding-restore/disaster-recovery">отдельные инструменты аварийного восстановления</a> - Python-скрипт и консольная утилита RecoveryTool, которые умеют вытащить файлы прямо из файлов бэкапа.</p>]]></content:encoded>
+    </item>
+  </channel>
+</rss>
