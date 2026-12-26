@@ -1,0 +1,852 @@
+<?xml version="1.0" encoding="utf-8"?>
+<rss version="2.0" xmlns:atom="http://www.w3.org/2005/Atom" xmlns:content="http://purl.org/rss/1.0/modules/content/" xmlns:dc="http://purl.org/dc/elements/1.1/">
+  <channel>
+    <title>PKM | ProHomeLab</title>
+    <link>https://prohomelab.com/en/posts/pkm/</link>
+    <description>Сайт про homelab, self-hosting и IT: инструкции по установке серверов, виртуализация, Docker, Proxmox, безопасность и автоматизация.</description>
+    <language>en</language>
+    <lastBuildDate>Mon, 09 Nov 2026 00:00:00 GMT</lastBuildDate>
+    <generator>ProHomeLab theme for Astro</generator>
+    <atom:link href="https://prohomelab.com/en/posts/pkm/index.xml" rel="self" type="application/rss+xml" />
+    <item>
+      <title>How I Run Obsidian - From a Quick Note to a Published Post</title>
+      <link>https://prohomelab.com/en/posts/obsidian-workflow-publishing/</link>
+      <guid isPermaLink="true">https://prohomelab.com/en/posts/obsidian-workflow-publishing/</guid>
+      <pubDate>Mon, 09 Nov 2026 00:00:00 GMT</pubDate>
+      <dc:creator>Stilicho2011</dc:creator>
+      <category>Personal Knowledge Base</category>
+      <category>Obsidian</category>
+      <category>PKM</category>
+      <category>Hugo</category>
+      <category>Forgejo</category>
+      <category>Self-Hosting</category>
+      <description>How my Obsidian vault is put together - PARA folders, device sync through Nextcloud, manual git backups to Forgejo, and a separate content repo that publishes itself to prohomelab.com. Plus the rules I picked up from broken builds and the plan for getting everything back when the cluster dies.</description>
+      <content:encoded><![CDATA[<p>My first note-taking app was actually Trilium, and I still think it's a great piece of software - I wrote about it <a href="https://prohomelab.com/en/posts/trilium/">here</a>. The problem was publishing. Trilium has no convenient way to automate posting to a blog, so I moved to Obsidian, partly by choice and partly because I had to. The full story is in my <a href="https://prohomelab.com/en/posts/trilium-vs-obsidian/">Obsidian vs TriliumNext comparison</a>.</p>
+<p>Given my job and my hobbies, Obsidian stopped being "just a notes app" a long time ago. It holds work material, my vinyl reference notes, homelab docs, video scripts, and every post on this site. It's also where publishing happens. I write or edit a post right in Obsidian, and a few minutes later it shows up on prohomelab.com on its own.</p>
+<p>I've already covered <a href="https://prohomelab.com/en/posts/obsidian-plugins/">the Obsidian plugins I use</a> in a separate post. This one is about the whole workflow - how the folders are laid out, how the vault syncs to my other devices, where the backups live, how a draft turns into a web page, and what happens when the homelab goes down.</p>
+<h2 id="the-big-picture">The big picture</h2>
+<pre class="phl-mermaid">flowchart LR
+    PC["Obsidian on the PC"] -- Remotely Save --> NC["Nextcloud"]
+    NC -- Remotely Save --> DEV["Other devices"]
+    PC -- "git, by hand" --> VR["Forgejo, vault repo"]
+    PC -- "Obsidian Git, every 10 minutes" --> CR["Forgejo, prohomelab-content"]
+    CR -- "notify.yml" --> SR["Forgejo, prohomelab-site"]
+    SR -- "deploy.yml, Hugo + Blowfish" --> GH["GitHub Pages"]
+    GH --> WEB["prohomelab.com"]</pre>
+<p>There are three separate flows here. Nextcloud keeps my devices in sync, Forgejo holds a backup of the entire vault, and the site's posts live in their own repo and get pushed out to GitHub Pages without me touching anything. That split is deliberate, and I'll explain why further down.</p>
+<h2 id="vault-layout---para-with-numbers">Vault layout - PARA, with numbers</h2>
+<p>The folders loosely follow PARA (Projects, Areas, Resources, Archive). I say loosely because my take on it is a bit different, and the number prefixes are only there to keep the order fixed in the file explorer.</p>
+<ul>
+<li><code>00-Inbox</code> - quick notes, drafts, Web Clipper grabs, and daily notes. Those are less about the day and more about "I don't know where this goes yet, but I don't want to lose the thought".</li>
+<li><code>01-Projects</code> - active projects. The main one is <code>Prohomelab</code>, which is the site's posts. Next to it are video scripts. There's also my rack project, which has been going for six months now with no end in sight. It already has enough notes to fill a blog of its own.</li>
+<li><code>02-Areas</code> - ongoing areas of responsibility. For me that's the homelab (right down to custom CSS for various services that I repaint in my brand colors), my day job, and my personal knowledge base.</li>
+<li><code>03-Resources</code> - reference material and the library - books, authors, saved copies of other people's articles, professional reading, and so on.</li>
+<li><code>04-Archive</code> - everything that's finished. Which, it turns out, is nothing. That pretty much proves my point that my PARA isn't really PARA.</li>
+<li><code>05-Templates</code> - templates for Templater and QuickAdd.</li>
+<li><code>06-Attachments</code> - attachments.</li>
+<li><code>99-Meta</code> - housekeeping. This is also where all the Bases dashboards live, along with various stats about the vault and the site.</li>
+</ul>
+<p>I don't rename the numbered folders, because templates, bases and file paths all depend on them. Inside a folder, navigation comes down to a simple combo - a base (the core Bases plugin) built straight from the folder, plus a folder note that acts as its table of contents.</p>
+<h2 id="what-holds-it-all-together">What holds it all together</h2>
+<p>The full plugin list is in <a href="https://prohomelab.com/en/posts/obsidian-plugins/">its own post</a>. Here are just the load-bearing ones.</p>
+<ul>
+<li><strong>Bases</strong> - tables and dashboards. Dataview is switched off, Bases replaced it completely.</li>
+<li><strong>Notebook Navigator</strong> - my main file explorer, with two panes, folder icons and folder notes. This one plugin can stand in for a surprising number of others, Templater included.</li>
+<li><strong>Templater and QuickAdd</strong> - every new note comes from a template, including drafts of site posts.</li>
+<li><strong>Obsidian Git</strong> - only handles the posts folder, not the whole vault.</li>
+<li><strong>Remotely Save</strong> - sync between devices through Nextcloud.</li>
+<li><strong>Local Images Plus</strong> - downloads images from pasted links and stores them next to the note. Be careful with this one. It tends to grab every image from every note, including the ones in my own site posts. I only want local copies of images from articles I clip with Web Clipper.</li>
+<li><strong>Omnisearch with Text Extractor</strong> - full-text search, including text inside PDFs and images.</li>
+</ul>
+<h2 id="sync-and-backup-are-two-different-jobs">Sync and backup are two different jobs</h2>
+<p><strong>Syncing between devices</strong> goes through Remotely Save and my own <a href="https://prohomelab.com/en/posts/nextcloud-aio/">Nextcloud</a>. The plugin is showing its age - the last release came out in fall 2024 - but it still does the job. I don't use Obsidian Sync. No subscription, it's too expensive. The vault physically sits in a OneDrive folder, but OneDrive sync is turned off for it so two sync tools never fight over the same files. I also made a conscious decision to stop paying for OneDrive anyway.</p>
+<p><strong>Backing up the whole vault</strong> is a git repo on my own <a href="https://prohomelab.com/en/posts/forgejo-komodo-gitops/">Forgejo</a>. The vault root is never committed automatically. I commit and push by hand once I've finished a meaningful chunk of work, so the history actually reads like a history and not like a hundred "vault backup" commits. There's one more catch. Obsidian Git works with a single repo per vault, and mine is already taken by the posts folder. Sure, I could split things into several vaults, but I'd rather not multiply entities for no reason.</p>
+<p>A few setup details:</p>
+<ul>
+<li><code>.gitignore</code> excludes the posts folder (it has its own repo, more on that below) and the Text Extractor cache</li>
+<li><code>core.longpaths</code> is on, because Local Images Plus can produce very long paths, and without this setting git on Windows can't handle paths longer than 260 characters</li>
+<li>files holding plugin API keys and exports with secrets never go into git at all</li>
+</ul>
+<p>Forgejo authentication goes through Git Credential Manager with OAuth, with a personal access token as the fallback. Obsidian Git and every other repo on this machine pick up the same login.</p>
+<h2 id="how-a-post-gets-onto-the-site">How a post gets onto the site</h2>
+<h3 id="where-a-post-lives">Where a post lives</h3>
+<p>Each post is its own folder (a page bundle, in Hugo terms) inside its category.</p>
+<div class="expressive-code"><link rel="stylesheet" href="https://prohomelab.com/_astro/ec.otfqh.css"><figure class="frame"><figcaption class="header"></figcaption><pre data-language="plaintext"><code><div class="ec-line"><div class="code"><span style="--0:#24292e;--1:#e1e4e8">01-Projects/Prohomelab/</span></div></div><div class="ec-line"><div class="code"><span class="indent"><span style="--0:#24292e;--1:#e1e4e8">  </span></span><span style="--0:#24292e;--1:#e1e4e8">&#x3C;Category>/</span></div></div><div class="ec-line"><div class="code"><span class="indent"><span style="--0:#24292e;--1:#e1e4e8">    </span></span><span style="--0:#24292e;--1:#e1e4e8">_index.md          - category page</span></div></div><div class="ec-line"><div class="code"><span class="indent"><span style="--0:#24292e;--1:#e1e4e8">    </span></span><span style="--0:#24292e;--1:#e1e4e8">&#x3C;post-folder>/</span></div></div><div class="ec-line"><div class="code"><span class="indent"><span style="--0:#24292e;--1:#e1e4e8">      </span></span><span style="--0:#24292e;--1:#e1e4e8">index.md         - Russian post (filename must be strictly index.md)</span></div></div><div class="ec-line"><div class="code"><span class="indent"><span style="--0:#24292e;--1:#e1e4e8">      </span></span><span style="--0:#24292e;--1:#e1e4e8">index.en.md      - English version</span></div></div><div class="ec-line"><div class="code"><span class="indent"><span style="--0:#24292e;--1:#e1e4e8">      </span></span><span style="--0:#24292e;--1:#e1e4e8">featured.png     - cover image</span></div></div><div class="ec-line"><div class="code"><span class="indent"><span style="--0:#24292e;--1:#e1e4e8">      </span></span><span style="--0:#24292e;--1:#e1e4e8">0.png, 1.png     - images, paths relative to the post folder only</span></div></div></code></pre><div class="copy"><div aria-live="polite"></div><button title="Copy to clipboard" data-copied="Copied!" data-code="01-Projects/Prohomelab/  <Category>/    _index.md          - category page    <post-folder>/      index.md         - Russian post (filename must be strictly index.md)      index.en.md      - English version      featured.png     - cover image      0.png, 1.png     - images, paths relative to the post folder only"><div></div></button></div></figure></div>
+<p>A new post starts from the draft template and gets renamed to <code>index.md</code> right away. Hugo won't publish any other <code>.md</code> file in that folder as a page.</p>
+<h3 id="from-edit-to-live-site">From edit to live site</h3>
+<ol>
+<li>I write and edit the post in Obsidian.</li>
+<li>Every 10 minutes Obsidian Git commits and pushes the posts folder to the <code>prohomelab-content</code> repo on Forgejo by itself. There's no "publish" button. The <code>draft</code> field in the frontmatter is effectively my publish switch.</li>
+<li>The push triggers the <code>notify.yml</code> workflow in that repo, which kicks off a build in the site repo.</li>
+<li>In <code>prohomelab-site</code>, <code>deploy.yml</code> runs - a clean checkout with the Blowfish theme, a script that pulls in fresh content and converts Obsidian-style image embeds <code>![[file.png]]</code> into regular markdown, and then <code>hugo --minify</code>.</li>
+<li>The resulting <code>public</code> folder is pushed to the <code>gh-pages</code> branch of the GitHub Pages repo, and the site is updated.</li>
+</ol>
+<p>How I got to this setup, and how many times I rebuilt it along the way, is covered in my series on automation - <a href="https://prohomelab.com/en/posts/automation-publishing/">the first version on Forgejo Actions</a>, <a href="https://prohomelab.com/en/posts/smartape-to-github-pages-migration/">moving from shared hosting to GitHub Pages</a>, <a href="https://prohomelab.com/en/posts/github-actions-self-hosted-runner/">trying to squeeze everything into one repo with self-hosted GitHub Actions</a>, <a href="https://prohomelab.com/en/posts/forgejo-two-repos-revert/">going back to two repos</a>, and <a href="https://prohomelab.com/en/posts/own-astro-theme/">moving from Hugo and Blowfish to a custom Astro theme</a> (while keeping the Obsidian -> Forgejo pipeline and frontmatter compatibility intact). If you want to set up Hugo with Blowfish yourself, there's a <a href="https://prohomelab.com/en/posts/install-hugo-blowfish/">separate guide</a> for that.</p>
+<p>The source of truth for the site is the Forgejo repos, not the working copy on the build server. Site settings (<code>hugo.toml</code>, menus, templates) live in the <code>prohomelab-site</code> repo, outside the vault.</p>
+<h3 id="rules-that-are-easier-to-follow-than-to-debug-later">Rules that are easier to follow than to debug later</h3>
+<p>The build is fully automated, so any mistake in a post turns straight into either a failed build or something broken on the live site.</p>
+<ul>
+<li><strong>While a post is in progress, it stays at <code>draft: true</code>.</strong> The auto-push every 10 minutes will ship anything that isn't marked as a draft, including a post that stops mid-sentence.</li>
+<li><strong>Broken YAML kills the whole build.</strong> If <code>title</code>, <code>description</code> or <code>summary</code> contains a colon followed by a space, the value has to be quoted. Otherwise Hugo's YAML parser thinks a nested mapping is starting and bails. Obsidian's preview won't warn you, the error only shows up in the build logs on Forgejo.</li>
+<li><strong><code>published</code> is a date, not true/false.</strong> Hugo treats this field as the publish date. If you're getting an AI to reproduce what's described here, watch out for this one. AI still isn't that bright and may decide it's a boolean flag.</li>
+<li><strong><code>categories</code> takes a single value</strong>, in the singular.</li>
+<li><strong>Changed the slug or moved the post? Put the old URL in <code>aliases</code>.</strong> Otherwise Google Search Console quickly fills up with 404s. I burned a lot of nerves before I figured out what was going on.</li>
+<li><strong>Internal links are always full URLs</strong> like <code>https://prohomelab.com/en/posts/...</code>, matching the language version of the target post.</li>
+<li><strong>Images use paths relative to the post folder only.</strong> Obsidian happily renders a path from the vault root, Hugo doesn't, and the image just silently disappears from the site.</li>
+<li><strong>Mermaid diagrams go in the theme's shortcode</strong>, not a markdown code block. Blowfish only loads Mermaid when it sees the shortcode, and a regular block renders as plain code. In Obsidian's preview the shortcode shows up as raw text, and I've made my peace with that.</li>
+</ul>
+<h2 id="looks">Looks</h2>
+<p>The Minimal theme plus my own CSS snippet in the ProHomeLab brand colors - a graphite background, a calm mint for links and checkboxes, a short gradient bar under the note title, and the Geologica and JetBrains Mono fonts. The fonts load from Google Fonts and fall back to system fonts when I'm offline. I haven't gotten around to downloading everything for local storage, and you can't have enough disk space for everything anyway. Have you seen drive prices in 2026?</p>
+<p>There's exactly one bright accent - the selected folder in Notebook Navigator. Everything else is neutral on purpose. In long text, colored headings and tags get tiring fast, and then they get annoying.</p>
+<h2 id="when-the-homelab-goes-down">When the homelab goes down</h2>
+<p>Almost all of this runs on my own services, so I worked out a disaster plan ahead of time.</p>
+<h3 id="what-survives-an-outage">What survives an outage</h3>
+<ul>
+<li><strong>The site keeps working.</strong> It's served from GitHub Pages and doesn't need the cluster at all. I just can't publish anything new. That was a conscious choice, and the reasoning is in the series on the site. Plus, did you hear what happened with Beget? I don't need that kind of thing in my life.</li>
+<li><strong>The vault is fine</strong> on the PC and on the other devices. It's just files, and Obsidian runs without any server.</li>
+<li><strong>What breaks for a while</strong> is sync (no Nextcloud), the post auto-push and the manual root push (no Forgejo), and the site build (no Forgejo, no runner). Obsidian Git errors are expected during this time. Commits pile up locally and go out once things are back.</li>
+</ul>
+<p>So losing any single piece of the workflow doesn't really hurt day-to-day work.</p>
+<h3 id="recovery-order">Recovery order</h3>
+<ol>
+<li><strong>Forgejo first</strong> - both the vault backup and the site depend on it. Once it's up, check that all the repos are there - vault, posts, site and brandbook. Forgejo uses an external <a href="https://prohomelab.com/en/posts/postgres-p-2/">PostgreSQL</a> database, which also helps with resilience.</li>
+<li><strong>If Forgejo was rebuilt from scratch with no backup</strong>, no big deal. The repos come back with a regular push from the PC, since the local copies are complete.</li>
+<li><strong>Actions secrets.</strong> A backup restores them, but on a clean install you have to issue new tokens. Forgejo never shows secret values, so there's nothing to copy over. You need three - the token the posts repo uses to trigger the site build, the token the build uses to pull posts, and a GitHub token with write access to the Pages branch. Reissuing them takes a couple of minutes.</li>
+<li><strong>The runner</strong> - check the <code>forgejo-runner</code> service in the build LXC and its registration. On a fresh Forgejo, register it again. That takes about ten seconds.</li>
+<li><strong>Check the site</strong> - run <code>deploy.yml</code> manually. Once, the first run after a migration failed for no obvious reason. I got nervous, but a plain re-run fixed it.</li>
+<li><strong>Git Credential Manager</strong> - on a fresh Forgejo, the old OAuth entry is no longer valid. Delete it and push once by hand, and every repo picks up the new login from there.</li>
+<li><strong>Nextcloud and Remotely Save</strong> - once they're back, just make sure sync goes through. Before the first sync after a long outage I make a copy of the vault, so a conflict between devices can't eat my latest edits. That has happened to me too - every post on the site got overwritten. I was already picturing an early end to my YouTube career, but there's a reason I keep everything in git.</li>
+</ol>
+<p>Here's how to clear the old GCM entry for Forgejo (the host is just an example, use your own):</p>
+<div class="expressive-code"><figure class="frame is-terminal"><figcaption class="header"><span class="title"></span><span class="sr-only">Terminal window</span></figcaption><pre data-language="bash"><code><div class="ec-line"><div class="code"><span style="--0:#005CC5;--1:#79B8FF">printf</span><span style="--0:#24292E;--1:#E1E4E8"> </span><span style="--0:#032F62;--1:#9ECBFF">"protocol=https\nhost=forgejo.stilicho.ru\n\n"</span><span style="--0:#24292E;--1:#E1E4E8"> </span><span style="--0:#BF3441;--1:#F97583">|</span><span style="--0:#24292E;--1:#E1E4E8"> </span><span style="--0:#6F42C1;--1:#B392F0">git</span><span style="--0:#24292E;--1:#E1E4E8"> </span><span style="--0:#032F62;--1:#9ECBFF">credential</span><span style="--0:#24292E;--1:#E1E4E8"> </span><span style="--0:#032F62;--1:#9ECBFF">reject</span></div></div></code></pre><div class="copy"><div aria-live="polite"></div><button title="Copy to clipboard" data-copied="Copied!" data-code="printf &#x22;protocol=https\nhost=forgejo.stilicho.ru\n\n&#x22; | git credential reject"><div></div></button></div></figure></div>
+<h3 id="if-the-pc-itself-gets-reinstalled">If the PC itself gets reinstalled</h3>
+<ul>
+<li>The vault comes back either through Remotely Save from Nextcloud or by cloning the repo from Forgejo. Plugins and their settings live in <code>.obsidian</code>, except the Text Extractor cache (it rebuilds itself) and the files with API keys (those you'll have to enter again).</li>
+<li>The posts folder is excluded from the root repo, so I clone it separately from <code>prohomelab-content</code> into the same spot.</li>
+<li>For long paths, run <code>git config core.longpaths true</code> in the root repo.</li>
+</ul>
+<h2 id="wrapping-up">Wrapping up</h2>
+<p>In short, the whole setup rests on three decisions. Sync and backup are handled by different tools, at least in my case. Posts live in their own repo and publish themselves (well, not literally, but it's automated), and the only publish switch is the <code>draft</code> field. And all the non-obvious rules are written down in one place that only I can read.</p>
+<p>It has weak spots, of course. Remotely Save is getting old, and almost everything except the site itself depends on my home Forgejo. That's exactly why the recovery plan lives right in the vault and is available offline.</p>]]></content:encoded>
+    </item>
+    <item>
+      <title>Obsidian Plugins I Use</title>
+      <link>https://prohomelab.com/en/posts/obsidian-plugins/</link>
+      <guid isPermaLink="true">https://prohomelab.com/en/posts/obsidian-plugins/</guid>
+      <pubDate>Sun, 26 Jul 2026 00:00:00 GMT</pubDate>
+      <dc:creator>Stilicho2011</dc:creator>
+      <category>Personal Knowledge Base</category>
+      <category>Self-Hosting</category>
+      <category>Obsidian</category>
+      <category>Trilium</category>
+      <category>Homelab</category>
+      <category>PKM</category>
+      <description>A rundown of 38 Obsidian plugins plus the Minimal theme that replaced Trilium Notes' built-in functionality after the move - from Templater and Bases to Excalidraw and Kanban. I compare the philosophy of the two systems and explain why the deciding factor was YAML Front Matter support for publishing articles via Hugo.</description>
+      <content:encoded><![CDATA[<p>Anyone who's ever migrated between note-taking systems knows the feeling: for a week everything's clunky, everything annoys you, you keep getting lost. Then you get used to it, and six months later you can't even imagine it being any other way.</p>
+<p>I use Obsidian not just for articles on this site. In one vault, I keep notes about my homelab, a personal library catalog with a hundred cards (soon to be over a thousand), a work database for day-to-day tasks, and a plain Zettelkasten for ideas I don't want to lose. That's exactly why choosing a tool and configuring it isn't just "which editor is more convenient" - it's a question of architecture that has to withstand a very mixed workload. In my case, it's a very mixed one indeed.</p>
+<hr>
+<h2 id="my-obsidian-plugins">My Obsidian plugins</h2>
+<p>After moving from <a href="https://prohomelab.com/en/posts/trilium/">Trilium</a> Notes to Obsidian, I had to rebuild my familiar working environment from scratch. Unlike Trilium, Obsidian follows a modular philosophy: the core stays as minimal as possible, and the necessary functionality is added through plugins. I covered how I weighed the two systems before making the switch in <a href="https://prohomelab.com/en/posts/trilium-vs-obsidian/">Obsidian vs TriliumNext</a>.</p>
+<p>The reason for my move wasn't a lack of features in Trilium. On the contrary, Trilium Notes 0.104.1 already ships with a huge number of features out of the box, and version 0.103.0 added the ability to write notes in Markdown.
+What I really needed, though, was proper <strong>Front Matter</strong> support. It turns notes into plain Markdown files with metadata that static site generators like <a href="https://prohomelab.com/en/posts/install-hugo-blowfish/">Hugo</a> or <a href="https://prohomelab.com/en/posts/own-astro-theme/">Astro</a> understand out of the box. Without front matter, I was stuck doing a lot of tedious manual work.</p>
+<p>Today, my vault is a hybrid of two methodologies:</p>
+<ul>
+<li><strong>PARA</strong> - for organizing projects, articles, and work materials.</li>
+<li><strong>Zettelkasten</strong> - for storing and linking a knowledge base.</li>
+</ul>
+<p>I spent quite a lot of time working out the architecture of my knowledge base, and a hybrid of those two niche methodologies turned out to fit best. Neither worked for me in its pure form - using them as prescribed only added confusion and, to put it plainly, drove me up the wall.</p>
+<p>To put it simply, the logic is this:</p>
+<ul>
+<li><strong>00-Inbox</strong> - everything new lands here without thinking about where it actually belongs. I go through it every few days (at best).</li>
+<li><strong>Projects</strong> - things with a concrete outcome (unlike the original PARA creator's intent, deadlines don't concern me): an article for the site, a one-off work task/project, etc.</li>
+<li><strong>Areas</strong> - areas of interest, hobbies, and anything without clear boundaries or limits that gets maintained continuously. For me, that's homelab, work, and hobbies (I have more than one).</li>
+<li><strong>Resources</strong> - reference material not tied to any specific project: homelab configs, various documentation, my physical book library catalog, my vinyl record catalog.</li>
+<li><strong>Archive</strong> - things that are finished or turned out to be unneeded (really, truly not needed), but that I feel bad deleting.</li>
+</ul>
+<p>Splitting into Areas and Resources is probably the main reason it was worth building this hybrid in the first place. Pure Zettelkasten is good for linking ideas (probably good - I'm not really sure the method suits anyone besides its creator, or maybe some ghost-writer-employing bestselling novelist), but it's poor for quickly finding "what do I have on this specific task right now." Pure PARA, on the other hand, organizes active work great, but doesn't do a good job linking scattered notes together. The hybrid takes what actually worked for me from each methodology and discards the rest.</p>
+<p>To build a system like this in Obsidian, I use the following plugins.</p>
+<hr>
+<h2 id="database-and-metadata">Database and metadata</h2>
+<h3 id="dataview">Dataview</h3>
+<p>Dataview turns a collection of Markdown files into a queryable database, building tables, lists, and reports from Front Matter fields.
+I barely use it anymore since the core <code>Bases</code> plugin covers most of my needs, but I keep it installed (just disabled) because it still has a few capabilities <code>Bases</code> lacks, and the developer has a major rewrite in the works.</p>
+<h3 id="meta-bind">Meta Bind</h3>
+<p>Turns Front Matter values into interactive UI controls - toggles, dropdowns, input fields, and buttons - so you can edit note properties without touching raw YAML.
+Honestly, having this plugin is more of a whim. I played with it and dropped it. I don't need it for actual work.</p>
+<h2 id="automation">Automation</h2>
+<h3 id="templater">Templater</h3>
+<p>A templating plugin that creates notes from presets, fills in Front Matter, inserts dates, and runs custom JavaScript inside templates.</p>
+<h3 id="quickadd">QuickAdd</h3>
+<p>Automates repetitive actions: a single command creates a note, picks a template, prompts for fields, and writes them into metadata.</p>
+<h3 id="auto-link-title">Auto Link Title</h3>
+<p>Automatically fetches a webpage's title and inserts it into a Markdown link.</p>
+<p>Instead of</p>
+<div class="expressive-code"><link rel="stylesheet" href="https://prohomelab.com/_astro/ec.otfqh.css"><figure class="frame"><figcaption class="header"></figcaption><pre data-language="plaintext"><code><div class="ec-line"><div class="code"><span style="--0:#24292e;--1:#e1e4e8">https://example.com</span></div></div></code></pre><div class="copy"><div aria-live="polite"></div><button title="Copy to clipboard" data-copied="Copied!" data-code="https://example.com"><div></div></button></div></figure></div>
+<p>you get</p>
+<div class="expressive-code"><figure class="frame"><figcaption class="header"></figcaption><pre data-language="plaintext"><code><div class="ec-line"><div class="code"><span style="--0:#24292e;--1:#e1e4e8">[Page Title](https://example.com)</span></div></div></code></pre><div class="copy"><div aria-live="polite"></div><button title="Copy to clipboard" data-copied="Copied!" data-code="[Page Title](https://example.com)"><div></div></button></div></figure></div>
+<h3 id="paste-url-into-selection">Paste URL into Selection</h3>
+<p>Lets you paste a URL over selected text and immediately get a ready-made Markdown link without wrapping it in brackets by hand. Simple, unnoticeable, and saves a couple seconds on every link.</p>
+<h3 id="linter">Linter</h3>
+<p>Formats notes consistently according to a ruleset: sorts Front Matter keys, cleans up spacing, and standardizes lists and Markdown syntax.</p>
+<h3 id="obsidian-git">Obsidian Git</h3>
+<p><strong>Obsidian Git</strong> handles Git operations right inside Obsidian, automatically committing vault changes and pushing them to a remote repository.</p>
+<p>In my setup, Obsidian Git is the first stage of automated publishing:</p>
+<p><strong>Obsidian -> Obsidian Git -> Forgejo -> publishing automation -> the ProHomeLab site</strong></p>
+<p>I write and edit articles straight in Obsidian, and the plugin commits and pushes changes to a private <a href="https://prohomelab.com/en/posts/forgejo-komodo-gitops/">Forgejo</a> repository. Forgejo then runs a workflow that pulls those changes into the site repo and kicks off the build and deploy.</p>
+<p>That makes Git the glue layer between editor and site - versioning, backup, and automated delivery in one place.</p>
+<p>The full setup, including sync, backups, and the recovery plan, is covered in <a href="https://prohomelab.com/en/posts/obsidian-workflow-publishing/">How I Run Obsidian - From a Quick Note to a Published Post</a>.</p>
+<h2 id="vault-organization">Vault organization</h2>
+<h3 id="folder-notes">Folder Notes</h3>
+<p>Lets every folder have its own index note, turning a directory into a documentation section with a landing page.
+Since I switched to Notebook Navigator (which has this built in), the standalone plugin sits unused, though the pattern stayed: my root folders hold notes with embedded bases that index everything inside.</p>
+<h3 id="notebook-navigator">Notebook Navigator</h3>
+<p>Replaces Obsidian's default file explorer with something much easier to live in when your vault grows. The difference is roughly like vanilla GNOME vs KDE Plasma.
+It makes navigating a large vault much smoother (though still a matter of taste).</p>
+<h3 id="homepage">Homepage</h3>
+<p>Automatically opens a chosen note on Obsidian startup.
+Despite having a note that could serve as a dashboard, I don't actually use this.</p>
+<h3 id="icon-folder">Icon Folder</h3>
+<p>Lets you assign custom icons to folders (later renamed to Iconize and marked end-of-maintenance by its developer).
+Supposedly makes the note tree easier to scan, though in my case it's another toy that sits there without getting played with.</p>
+<h3 id="file-explorer-note-count">File Explorer Note Count</h3>
+<p>Shows the number of notes inside each folder - handy for keeping an eye on how big sections get in a large vault.</p>
+<h2 id="search-and-navigation">Search and navigation</h2>
+<h3 id="omnisearch">Omnisearch</h3>
+<p>Replaces Obsidian's built-in search with faster indexing and better ranking, which pays off as soon as your vault gets big.</p>
+<h3 id="commander">Commander</h3>
+<p>Lets you pin frequently used commands to toolbars and menus. In practice, it just saves mouse clicks.</p>
+<h3 id="quick-switcher-">Quick Switcher ++</h3>
+<p>Extends the built-in Quick Switcher so jumping between notes, headings, and symbols takes fewer keystrokes.</p>
+<h2 id="planning">Planning</h2>
+<h3 id="calendar">Calendar</h3>
+<p>Adds a calendar for daily notes and navigating between them. But I don't actually use it. Notebook Navigator has its own, more advanced calendar, which I ... also don't use.</p>
+<h3 id="tasks">Tasks</h3>
+<p>Adds full task tracking across the vault with due dates, recurring tasks, filters, queries, and task reports.</p>
+<h3 id="reminder">Reminder</h3>
+<p>Adds a reminder system with notifications for upcoming tasks and events.</p>
+<h3 id="kanban">Kanban</h3>
+<p>Adds Kanban boards backed by plain Markdown files right inside Obsidian, so you can track projects without third-party apps.</p>
+<h2 id="working-with-text">Working with text</h2>
+<h3 id="better-word-count">Better Word Count</h3>
+<p>Shows extended document stats - words, characters, sentences, and paragraphs. Handy when writing articles.</p>
+<h3 id="reading-time">Reading Time</h3>
+<p>Automatically calculates the estimated reading time of an article.
+I use it when preparing material for the site. But again, it's more of a decoration than something practically useful in my case.</p>
+<h3 id="editing-toolbar">Editing Toolbar</h3>
+<p>Adds a visual formatting bar so you can edit Markdown like a regular word processor. Useful when you don't want to memorize all the Markdown shortcuts.</p>
+<h3 id="advanced-tables">Advanced Tables</h3>
+<p>Makes Markdown tables manageable by auto-aligning columns and adding rows, so you don't have to line up pipes and dashes by hand.</p>
+<h2 id="working-with-images-and-media">Working with images and media</h2>
+<h3 id="local-images-plus">Local Images Plus</h3>
+<p>Automatically downloads external images and saves them locally next to the note.
+That keeps notes self-contained, though it takes careful configuration - if you aren't careful, it can clutter up the whole vault.</p>
+<h3 id="image-toolkit">Image Toolkit</h3>
+<p>Adds proper zooming and panning when viewing images inside notes.</p>
+<h3 id="media-extended">Media Extended</h3>
+<p>Adds extended video and audio support directly inside notes. You can paste YouTube links, or whatever else you use, straight into notes and watch/listen right there.</p>
+<h3 id="maps">Maps</h3>
+<p>Lets you insert interactive maps. Useful for travel and geography notes. I don't use it, but it's installed.</p>
+<h3 id="excalidraw">Excalidraw</h3>
+<p>Embeds a drawing canvas for diagrams, flowcharts, mind maps, and service architectures.
+Practically indispensable for technical documentation. Actually, it's extremely convenient beyond just technical documentation too, depending on your needs.</p>
+<h3 id="zim-reader">Zim Reader</h3>
+<p>Lets you open ZIM format files directly inside Obsidian.
+For example, a local copy of Wikipedia. That's exactly what I use it for - Wikipedia.</p>
+<h2 id="export-and-formatting">Export and formatting</h2>
+<h3 id="better-export-pdf">Better Export PDF</h3>
+<p>Improves Obsidian's PDF export with cleaner layouts, headers, footers, and page-break control.</p>
+<h3 id="admonition">Admonition</h3>
+<p>Adds styled Callout blocks (Note, Tip, Warning, Danger, Success, Info).
+Basically pure decoration that personally I don't care about.</p>
+<h3 id="code-styler">Code Styler</h3>
+<p>Improves how code blocks look and behave.
+Especially useful when writing technical articles. Obsidian likes to mess up code formatting - everything shifts and you end up wasting time removing extra spaces and so on.</p>
+<h2 id="appearance">Appearance</h2>
+<h3 id="minimal">Minimal</h3>
+<p>The main theme for my vault. Clean, low-noise, and very configurable.</p>
+<h3 id="style-settings">Style Settings</h3>
+<p>Exposes theme and plugin styling options in a GUI so you don't have to edit CSS by hand.
+Many modern themes rely on exactly this plugin, but I've barely used it myself.</p>
+<h3 id="minimal-theme-settings">Minimal Theme Settings</h3>
+<p>Adds extra settings specifically for the Minimal theme. Configure it once and then it just sits quietly in the background.</p>
+<h2 id="maintenance">Maintenance</h2>
+<h3 id="plugin-update-tracker">Plugin Update Tracker</h3>
+<p>Watches for updates to installed plugins.
+Lets you quickly see when new versions drop, though there can be issues in Russia because it relies on AWS endpoints.</p>
+<h3 id="brat">BRAT</h3>
+<p>Lets you install beta versions of plugins straight from GitHub before a feature makes it into the official directory.</p>
+<h2 id="sync">Sync</h2>
+<h3 id="remotely-save">Remotely Save</h3>
+<p>I use this to sync the vault with <a href="https://prohomelab.com/en/posts/nextcloud-aio/">Nextcloud</a>.
+Lets you avoid paying for Obsidian Sync and keep data on your own storage. Plus you don't need an external database or a battery-draining Syncthing instance on your phone.</p>
+<hr>
+<h2 id="what-of-this-already-exists-in-trilium-notes">What of this already exists in Trilium Notes?</h2>
+<p>Interestingly, most of the capabilities listed above are already present in <strong>Trilium Notes 0.104</strong> without installing any additional extensions.</p>
+<p>Available out of the box:</p>
+<ul>
+<li>template support;</li>
+<li>a note attribute system;</li>
+<li>powerful search;</li>
+<li>tasks;</li>
+<li>reminders;</li>
+<li>a calendar;</li>
+<li>Kanban views;</li>
+<li>tables;</li>
+<li>a built-in diagram editor;</li>
+<li>interactive maps;</li>
+<li>document export;</li>
+<li>information blocks;</li>
+<li>an advanced editor;</li>
+<li>note tree navigation;</li>
+<li>automation via JavaScript.</li>
+</ul>
+<p>That's exactly why, after moving from Trilium, it might look like you have to install dozens of plugins in Obsidian (in my case, more than three dozen) just to get back the functionality you're used to.</p>
+<p>However, the philosophy of these two apps is different.</p>
+<p><strong>Trilium</strong> offers maximally rich functionality right after installation.</p>
+<p><strong>Obsidian</strong> provides a minimalist core, letting the user build their own working environment for their specific tasks.</p>
+<p>The ability to use plain Markdown files with Front Matter, along with integration with Bases, Git, and other tools, was the main reason I switched to Obsidian, despite needing to install a large number of plugins.</p>
+<h2 id="comparison-table-of-obsidian-plugins-and-built-in-trilium-features">Comparison table of Obsidian plugins and built-in Trilium features</h2>
+<table>
+<thead>
+<tr>
+<th>Feature</th>
+<th>Obsidian</th>
+<th>Trilium Notes 0.104</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Calendar</td>
+<td>Calendar</td>
+<td>Built-in</td>
+</tr>
+<tr>
+<td>Tasks</td>
+<td>Tasks</td>
+<td>Built-in</td>
+</tr>
+<tr>
+<td>Kanban</td>
+<td>Kanban</td>
+<td>Built-in</td>
+</tr>
+<tr>
+<td>Templates</td>
+<td>Templater</td>
+<td>Built-in</td>
+</tr>
+<tr>
+<td>Note attributes</td>
+<td>Meta Bind + Front Matter</td>
+<td>Built-in</td>
+</tr>
+<tr>
+<td>Maps</td>
+<td>Maps</td>
+<td>Built-in</td>
+</tr>
+<tr>
+<td>Diagrams</td>
+<td>Excalidraw</td>
+<td>Built-in (diagrams and canvas)</td>
+</tr>
+<tr>
+<td>Tables</td>
+<td>Advanced Tables</td>
+<td>Built-in</td>
+</tr>
+<tr>
+<td>Reminders</td>
+<td>Reminder</td>
+<td>Built-in</td>
+</tr>
+<tr>
+<td>Search</td>
+<td>Omnisearch</td>
+<td>Built-in</td>
+</tr>
+<tr>
+<td>PDF export</td>
+<td>Better Export PDF</td>
+<td>Built-in</td>
+</tr>
+<tr>
+<td>Folder icons</td>
+<td>Icon Folder (Iconize)</td>
+<td>Built-in</td>
+</tr>
+<tr>
+<td>Home page</td>
+<td>Homepage</td>
+<td>Built-in</td>
+</tr>
+<tr>
+<td>Local images</td>
+<td>Local Images Plus</td>
+<td>Built-in</td>
+</tr>
+<tr>
+<td>Word count</td>
+<td>Better Word Count</td>
+<td>Built-in</td>
+</tr>
+<tr>
+<td>Reading time</td>
+<td>Reading Time</td>
+<td>Built-in</td>
+</tr>
+<tr>
+<td>Auto-formatting</td>
+<td>Linter</td>
+<td>Built-in</td>
+</tr>
+<tr>
+<td>Note sync</td>
+<td>Remotely Save</td>
+<td>Built-in</td>
+</tr>
+</tbody>
+</table>
+<hr>
+<h2 id="summary">Summary</h2>
+<p>Thirty-eight plugins and a theme sounds scary, but in practice, most of them are a one-time setup that I forgot about the moment it started working. The core working loop is Templater, Notebook Navigator, Bases, and Front Matter. Everything else is add-ons, some of which I enabled once and never touched again (hi, Meta Bind and Maps).</p>
+<p>If someone asked me whether it was worth it - yes, absolutely. But not because Obsidian is functionally richer than Trilium (it's not, Trilium gives you more, much more, out of the box), but because I specifically needed a plain text file with Front Matter that Hugo understands - and I had to rebuild everything else around that single requirement.</p>
+<h2 id="who-each-one-suits">Who each one suits</h2>
+<p><strong>Trilium</strong> - if you don't need to publish notes on a static site, self-hosting matters to you, and you want maximum out-of-the-box functionality without fighting plugin conflicts. A powerful tool after one evening (well, maybe two) of setup.</p>
+<p><strong>Obsidian</strong> - if, like me, you specifically need plain-text Markdown with Front Matter, Git integration, and static site generators, and you're willing to spend time (a lot of time, a whole lot of time) assembling your own plugin ecosystem for your specific tasks.</p>
+<p>Neither option is "better" in a general sense - they grew out of different philosophies, and the question is which philosophy fits your task better.</p>]]></content:encoded>
+    </item>
+    <item>
+      <title>Memos - Setting Up Self-Hosted Notes for Quick Thoughts</title>
+      <link>https://prohomelab.com/en/posts/memos/</link>
+      <guid isPermaLink="true">https://prohomelab.com/en/posts/memos/</guid>
+      <pubDate>Tue, 17 Feb 2026 00:00:00 GMT</pubDate>
+      <dc:creator>Stilicho2011</dc:creator>
+      <category>Personal Knowledge Base</category>
+      <category>PKM</category>
+      <category>Self-Hosting</category>
+      <category>Memos</category>
+      <category>Docker</category>
+      <description>A look at Memos, a lightweight self-hosted note-taking app - basically a self-hosted Google Keep replacement. Who it's for (and who it isn't), plus an up-to-date docker-compose behind Traefik with every variable explained.</description>
+      <content:encoded><![CDATA[<p>If you don't need a full-blown PKM system like <a href="https://prohomelab.com/en/posts/obsidian-workflow-publishing/">Obsidian</a> or <a href="https://prohomelab.com/en/posts/trilium/">Trilium</a>, and just want to jot down a thought before you lose it, Memos fills that exact gap. It's basically a self-hosted Google Keep: lightweight, no bloated interface, but with your own server under the hood and full control over your data.</p>
+<p>Below are the video and the write-up - what it is, who it's for, and how to get it running in Docker.</p>
+<h2 id="what-memos-is">What Memos is</h2>
+<p>Memos is an open-source note-taking app built around a timeline. No page hierarchy, no databases inside notes, no block structures like you'd get in Notion or Obsidian - just a chronological feed of short entries written in Markdown, with tags right in the text and fast search.</p>
+<p>Full-featured knowledge bases like Obsidian or Trilium are built around links and hierarchies. Memos works differently - it's closer to a personal technical microblog: drop a thought, slap a tag on it, move on.</p>
+<h2 id="who-its-for">Who it's for</h2>
+<p>Memos makes sense if you don't need nested structures, links between notes, kanban boards, or full wiki logic.</p>
+<p>What you do need is a fast way to capture a thought, a project idea, or a quick technical note without opening a heavyweight PKM app. It's essentially a self-hosted alternative to Google Keep or Apple Notes, except your notes stay on your own server instead of flying off to someone else's.</p>
+<h3 id="timeline-and-tags">Timeline and tags</h3>
+<p>Every entry lands in a single chronological feed - handy for jotting down ideas as you work through a project. Tags (<code>#docker</code>, <code>#proxmox</code>, <code>#traefik</code>) let you filter down to what you need later without scrolling through everything.</p>
+<h3 id="multiple-users">Multiple users</h3>
+<p>You can set up separate users with isolated data and roles - useful if you want one instance for the whole family or a small team instead of spinning up a Memos instance for each person.</p>
+<h3 id="minimal-requirements">Minimal requirements</h3>
+<p>No external <a href="https://prohomelab.com/en/posts/postgres-p-1/">PostgreSQL</a>, no heavy dependencies, no complicated config out of the box - by default Memos runs on SQLite. That makes it a solid candidate for a mini PC, a single-board computer, or a small VPS where you have no reason to run anything heavier.</p>
+<h2 id="sample-docker-compose-file-from-the-video">Sample docker compose file from the video</h2>
+<p>Here's the config I used in the video - Memos behind <a href="https://prohomelab.com/en/posts/traefik-in-docker/">Traefik</a>, proxied through a domain:</p>
+<div class="expressive-code"><link rel="stylesheet" href="https://prohomelab.com/_astro/ec.otfqh.css"><figure class="frame has-title"><figcaption class="header"><span class="title">yaml</span></figcaption><pre data-language="yaml"><code><div class="ec-line"><div class="code"><span style="--0:#1E7734;--1:#85E89D">services</span><span style="--0:#24292E;--1:#E1E4E8">:</span></div></div><div class="ec-line"><div class="code"><span class="indent">  </span><span style="--0:#1E7734;--1:#85E89D">memos</span><span style="--0:#24292E;--1:#E1E4E8">:</span></div></div><div class="ec-line"><div class="code"><span class="indent">    </span><span style="--0:#1E7734;--1:#85E89D">image</span><span style="--0:#24292E;--1:#E1E4E8">: </span><span style="--0:#032F62;--1:#9ECBFF">neosmemo/memos:stable</span></div></div><div class="ec-line"><div class="code"><span class="indent">    </span><span style="--0:#1E7734;--1:#85E89D">container_name</span><span style="--0:#24292E;--1:#E1E4E8">: </span><span style="--0:#032F62;--1:#9ECBFF">memos</span></div></div><div class="ec-line"><div class="code"><span class="indent">    </span><span style="--0:#616972;--1:#99A0A6">#ports:</span></div></div><div class="ec-line"><div class="code"><span class="indent">    </span><span style="--0:#616972;--1:#99A0A6">#  - "5230:5230"</span></div></div><div class="ec-line"><div class="code"><span class="indent">    </span><span style="--0:#1E7734;--1:#85E89D">volumes</span><span style="--0:#24292E;--1:#E1E4E8">:</span></div></div><div class="ec-line"><div class="code"><span class="indent"><span style="--0:#24292E;--1:#E1E4E8">      </span></span><span style="--0:#24292E;--1:#E1E4E8">- </span><span style="--0:#032F62;--1:#9ECBFF">/home/user/docker/memos:/var/opt/memos</span></div></div><div class="ec-line"><div class="code"><span class="indent">    </span><span style="--0:#1E7734;--1:#85E89D">environment</span><span style="--0:#24292E;--1:#E1E4E8">:</span></div></div><div class="ec-line"><div class="code"><span class="indent"><span style="--0:#24292E;--1:#E1E4E8">      </span></span><span style="--0:#24292E;--1:#E1E4E8">- </span><span style="--0:#032F62;--1:#9ECBFF">MEMOS_PORT=5230</span></div></div><div class="ec-line"><div class="code"><span class="indent"><span style="--0:#24292E;--1:#E1E4E8">      </span></span><span style="--0:#24292E;--1:#E1E4E8">- </span><span style="--0:#032F62;--1:#9ECBFF">MEMOS_INSTANCE_URL=https://memos.stilicho.ru</span></div></div><div class="ec-line"><div class="code"><span class="indent">    </span><span style="--0:#1E7734;--1:#85E89D">restart</span><span style="--0:#24292E;--1:#E1E4E8">: </span><span style="--0:#032F62;--1:#9ECBFF">unless-stopped</span></div></div><div class="ec-line"><div class="code"><span class="indent">    </span><span style="--0:#1E7734;--1:#85E89D">networks</span><span style="--0:#24292E;--1:#E1E4E8">:</span></div></div><div class="ec-line"><div class="code"><span class="indent">      </span><span style="--0:#1E7734;--1:#85E89D">proxy</span><span style="--0:#24292E;--1:#E1E4E8">:                              </span><span style="--0:#616972;--1:#99A0A6"># Attach the container to the external "proxy" network (used by Traefik)</span></div></div><div class="ec-line"><div class="code"><span class="indent">    </span><span style="--0:#1E7734;--1:#85E89D">labels</span><span style="--0:#24292E;--1:#E1E4E8">:                               </span><span style="--0:#616972;--1:#99A0A6"># Labels for Traefik integration (reverse proxy)</span></div></div><div class="ec-line"><div class="code"><span class="indent"><span style="--0:#24292E;--1:#E1E4E8">      </span></span><span style="--0:#24292E;--1:#E1E4E8">- </span><span style="--0:#032F62;--1:#9ECBFF">"traefik.enable=true"</span><span style="--0:#24292E;--1:#E1E4E8">                                      </span><span style="--0:#616972;--1:#99A0A6"># Turns on Traefik handling for this container</span></div></div><div class="ec-line"><div class="code"><span class="indent"><span style="--0:#24292E;--1:#E1E4E8">      </span></span><span style="--0:#24292E;--1:#E1E4E8">- </span><span style="--0:#032F62;--1:#9ECBFF">"traefik.http.routers.memos.entrypoints=web"</span><span style="--0:#24292E;--1:#E1E4E8">             </span><span style="--0:#616972;--1:#99A0A6"># Defines the HTTP entrypoint (port 80)</span></div></div><div class="ec-line"><div class="code"><span class="indent"><span style="--0:#24292E;--1:#E1E4E8">      </span></span><span style="--0:#24292E;--1:#E1E4E8">- </span><span style="--0:#032F62;--1:#9ECBFF">"traefik.http.routers.memos.rule=Host(`memos.stilicho.ru`)"</span><span style="--0:#24292E;--1:#E1E4E8">  </span><span style="--0:#616972;--1:#99A0A6"># Traffic for this domain gets routed to this container</span></div></div><div class="ec-line"><div class="code"><span class="indent"><span style="--0:#24292E;--1:#E1E4E8">      </span></span><span style="--0:#24292E;--1:#E1E4E8">- </span><span style="--0:#032F62;--1:#9ECBFF">"traefik.http.middlewares.memos-https-redirect.redirectscheme.scheme=https"</span><span style="--0:#24292E;--1:#E1E4E8">         </span><span style="--0:#616972;--1:#99A0A6"># Middleware for the HTTP-to-HTTPS redirect</span></div></div><div class="ec-line"><div class="code"><span class="indent"><span style="--0:#24292E;--1:#E1E4E8">      </span></span><span style="--0:#24292E;--1:#E1E4E8">- </span><span style="--0:#032F62;--1:#9ECBFF">"traefik.http.routers.memos.middlewares=memos-https-redirect"</span><span style="--0:#24292E;--1:#E1E4E8">          </span><span style="--0:#616972;--1:#99A0A6"># Apply the redirect middleware to the HTTP route</span></div></div><div class="ec-line"><div class="code"><span class="indent"><span style="--0:#24292E;--1:#E1E4E8">      </span></span><span style="--0:#24292E;--1:#E1E4E8">- </span><span style="--0:#032F62;--1:#9ECBFF">"traefik.http.routers.memos-secure.entrypoints=websecure"</span><span style="--0:#24292E;--1:#E1E4E8">          </span><span style="--0:#616972;--1:#99A0A6"># Defines the HTTPS entrypoint (port 443)</span></div></div><div class="ec-line"><div class="code"><span class="indent"><span style="--0:#24292E;--1:#E1E4E8">      </span></span><span style="--0:#24292E;--1:#E1E4E8">- </span><span style="--0:#032F62;--1:#9ECBFF">"traefik.http.routers.memos-secure.rule=Host(`memos.stilicho.ru`)"</span><span style="--0:#24292E;--1:#E1E4E8">         </span><span style="--0:#616972;--1:#99A0A6"># Same HTTPS route for the same domain</span></div></div><div class="ec-line"><div class="code"><span class="indent"><span style="--0:#24292E;--1:#E1E4E8">      </span></span><span style="--0:#24292E;--1:#E1E4E8">- </span><span style="--0:#032F62;--1:#9ECBFF">"traefik.http.routers.memos-secure.tls=true"</span><span style="--0:#24292E;--1:#E1E4E8">          </span><span style="--0:#616972;--1:#99A0A6"># Turns on TLS (HTTPS)</span></div></div><div class="ec-line"><div class="code"><span class="indent"><span style="--0:#24292E;--1:#E1E4E8">      </span></span><span style="--0:#24292E;--1:#E1E4E8">- </span><span style="--0:#032F62;--1:#9ECBFF">"traefik.http.routers.memos-secure.tls.certresolver=cloudflare"</span><span style="--0:#24292E;--1:#E1E4E8">    </span><span style="--0:#616972;--1:#99A0A6"># Let's Encrypt certificate resolver via Cloudflare</span></div></div><div class="ec-line"><div class="code"><span class="indent"><span style="--0:#24292E;--1:#E1E4E8">      </span></span><span style="--0:#24292E;--1:#E1E4E8">- </span><span style="--0:#032F62;--1:#9ECBFF">"traefik.http.routers.memos-secure.service=memos"</span><span style="--0:#24292E;--1:#E1E4E8">     </span><span style="--0:#616972;--1:#99A0A6"># Ties the HTTPS route to the memos service</span></div></div><div class="ec-line"><div class="code"><span class="indent"><span style="--0:#24292E;--1:#E1E4E8">      </span></span><span style="--0:#24292E;--1:#E1E4E8">- </span><span style="--0:#032F62;--1:#9ECBFF">"traefik.http.services.memos.loadbalancer.server.port=5230"</span><span style="--0:#24292E;--1:#E1E4E8">          </span><span style="--0:#616972;--1:#99A0A6"># Internal port memos listens on inside the container</span></div></div><div class="ec-line"><div class="code"><span class="indent"><span style="--0:#24292E;--1:#E1E4E8">      </span></span><span style="--0:#24292E;--1:#E1E4E8">- </span><span style="--0:#032F62;--1:#9ECBFF">"traefik.docker.network=proxy"</span><span style="--0:#24292E;--1:#E1E4E8">          </span><span style="--0:#616972;--1:#99A0A6"># Tells Traefik to look for the container on the "proxy" network</span></div></div><div class="ec-line"><div class="code">
+</div></div><div class="ec-line"><div class="code"><span style="--0:#1E7734;--1:#85E89D">networks</span><span style="--0:#24292E;--1:#E1E4E8">:</span></div></div><div class="ec-line"><div class="code"><span class="indent">  </span><span style="--0:#1E7734;--1:#85E89D">proxy</span><span style="--0:#24292E;--1:#E1E4E8">:                                  </span><span style="--0:#616972;--1:#99A0A6"># External network definition for talking to Traefik</span></div></div><div class="ec-line"><div class="code"><span class="indent">    </span><span style="--0:#1E7734;--1:#85E89D">external</span><span style="--0:#24292E;--1:#E1E4E8">: </span><span style="--0:#005CC5;--1:#79B8FF">true</span><span style="--0:#24292E;--1:#E1E4E8">                        </span><span style="--0:#616972;--1:#99A0A6"># Network already exists (don't recreate it)</span></div></div></code></pre><div class="copy"><div aria-live="polite"></div><button title="Copy to clipboard" data-copied="Copied!" data-code="services:  memos:    image: neosmemo/memos:stable    container_name: memos    #ports:    #  - &#x22;5230:5230&#x22;    volumes:      - /home/user/docker/memos:/var/opt/memos    environment:      - MEMOS_PORT=5230      - MEMOS_INSTANCE_URL=https://memos.stilicho.ru    restart: unless-stopped    networks:      proxy:                              # Attach the container to the external &#x22;proxy&#x22; network (used by Traefik)    labels:                               # Labels for Traefik integration (reverse proxy)      - &#x22;traefik.enable=true&#x22;                                      # Turns on Traefik handling for this container      - &#x22;traefik.http.routers.memos.entrypoints=web&#x22;             # Defines the HTTP entrypoint (port 80)      - &#x22;traefik.http.routers.memos.rule=Host(&#x60;memos.stilicho.ru&#x60;)&#x22;  # Traffic for this domain gets routed to this container      - &#x22;traefik.http.middlewares.memos-https-redirect.redirectscheme.scheme=https&#x22;         # Middleware for the HTTP-to-HTTPS redirect      - &#x22;traefik.http.routers.memos.middlewares=memos-https-redirect&#x22;          # Apply the redirect middleware to the HTTP route      - &#x22;traefik.http.routers.memos-secure.entrypoints=websecure&#x22;          # Defines the HTTPS entrypoint (port 443)      - &#x22;traefik.http.routers.memos-secure.rule=Host(&#x60;memos.stilicho.ru&#x60;)&#x22;         # Same HTTPS route for the same domain      - &#x22;traefik.http.routers.memos-secure.tls=true&#x22;          # Turns on TLS (HTTPS)      - &#x22;traefik.http.routers.memos-secure.tls.certresolver=cloudflare&#x22;    # Let&#x27;s Encrypt certificate resolver via Cloudflare      - &#x22;traefik.http.routers.memos-secure.service=memos&#x22;     # Ties the HTTPS route to the memos service      - &#x22;traefik.http.services.memos.loadbalancer.server.port=5230&#x22;          # Internal port memos listens on inside the container      - &#x22;traefik.docker.network=proxy&#x22;          # Tells Traefik to look for the container on the &#x22;proxy&#x22; networknetworks:  proxy:                                  # External network definition for talking to Traefik    external: true                        # Network already exists (don&#x27;t recreate it)"><div></div></button></div></figure></div>
+<p>A couple of nuances if you're building this out for your own domain:</p>
+<ul>
+<li>Replace <code>/home/user/docker/memos</code> in <code>volumes</code> with your own local directory on the server, and swap <code>memos.stilicho.ru</code> for your real subdomain.</li>
+<li><code>ports</code> is commented out on purpose - the container doesn't publish a port directly, all traffic comes in through Traefik over the <code>proxy</code> network.</li>
+<li>Instead of <code>MEMOS_MODE=prod</code>, which shows up in older examples (marked deprecated upstream), I used <code>MEMOS_INSTANCE_URL</code> - the current variable from Memos' documentation that sets the instance's canonical external address. It matters specifically when running behind a reverse proxy: without it, links to shared notes can end up generated incorrectly.</li>
+<li>In the current <code>neosmemo/memos:stable</code> Docker image, <code>5230</code> is actually the default internal port (<code>8081</code> was used in older builds and the native binary). Setting <code>MEMOS_PORT=5230</code> pins it explicitly so it lines up with the Traefik label.</li>
+</ul>
+<h2 id="conclusion">Conclusion</h2>
+<p>For quick notes and rough drafts without heavy hierarchy, Memos does the job - five minutes to spin up, Markdown and tags on a lightweight SQLite backend, and no unnecessary moving parts. It won't become a full knowledge base, but as a self-hosted stand-in for Google Keep, it's hard to beat.</p>]]></content:encoded>
+    </item>
+    <item>
+      <title>Obsidian vs TriliumNext - A Comparison of Knowledge Management Systems</title>
+      <link>https://prohomelab.com/en/posts/trilium-vs-obsidian/</link>
+      <guid isPermaLink="true">https://prohomelab.com/en/posts/trilium-vs-obsidian/</guid>
+      <pubDate>Fri, 31 Oct 2025 00:00:00 GMT</pubDate>
+      <dc:creator>Stilicho2011</dc:creator>
+      <category>Personal Knowledge Base</category>
+      <category>Obsidian</category>
+      <category>PKM</category>
+      <category>Self-Hosting</category>
+      <category>Trilium</category>
+      <category>Docker</category>
+      <description>A detailed comparison of Obsidian and TriliumNext: two powerful systems for organizing notes and a personal knowledge base. Which one should you choose for your workflow?</description>
+      <content:encoded><![CDATA[<p>A head-to-head comparison of two PKM systems - <strong>Obsidian</strong> and <strong>Trilium</strong> (formerly TriliumNext). Here is where plain local Markdown stops being enough, where a note tree backed by a database takes over, and which one fits different workflows.</p>
+<hr>
+<h2 id="what-is-obsidian">What is Obsidian</h2>
+<p>Obsidian is a desktop app for note-taking and knowledge management built on <strong>Markdown files</strong>.
+Each note is a plain <code>.md</code> file on your disk, and links between notes form a network of ideas. I covered my full vault layout and automated publishing setup in <a href="https://prohomelab.com/en/posts/obsidian-workflow-publishing/">a separate post on my Obsidian workflow</a>.</p>
+<p><img alt="Obsidian interface on desktop and mobile - a note, the graph view, and the mobile client" loading="lazy" decoding="async" width="2928" height="1728" src="https://prohomelab.com/_astro/353eed1b4d36384d57fafa0bdd31a980_MD5.DR8LVBLW_2oMsru.webp"></p>
+<h3 id="main-features">Main features</h3>
+<ul>
+<li>Runs on Windows, macOS, Linux, Android, and iOS</li>
+<li>Stores data <strong>locally</strong>, with no cloud lock-in</li>
+<li>Uses <strong>links between notes</strong> and a graph view</li>
+<li>Supports <strong>plugins, themes, and deep UI customization</strong></li>
+<li>Offers paid services - <strong>Obsidian Sync</strong> and <strong>Obsidian Publish</strong></li>
+</ul>
+<h3 id="advantages">Advantages</h3>
+<ul>
+<li>Transparent storage in open Markdown format</li>
+<li>Huge plugin ecosystem</li>
+<li>Great fit for the <strong>"second brain"</strong> concept (well, since we've already sorted out the first one)</li>
+<li>Flexible organization (tags, links, graph view, folders)</li>
+</ul>
+<h3 id="drawbacks">Drawbacks</h3>
+<ul>
+<li>Official sync and publishing are paid add-ons</li>
+<li>Steeper setup curve for newcomers because of the sheer number of options</li>
+<li>Dependence on third-party plugins and risk of breakage on updates</li>
+<li>Closed-source codebase</li>
+<li>No official Docker image (I used the one from LinuxServer)</li>
+</ul>
+<p>If you want to see which plugins I use to fill those gaps, I walk through all of them in <a href="https://prohomelab.com/en/posts/obsidian-plugins/">Obsidian Plugins I Use</a>.</p>
+<hr>
+<h2 id="what-is-trilium">What is Trilium</h2>
+<p>Trilium (temporarily known as <strong>TriliumNext</strong> while run as a community fork, before the original author handed back the repository and original name) is an open-source note-taking system built around <strong>hierarchy and a database</strong>. I put the full Docker + Traefik setup in <a href="https://prohomelab.com/en/posts/trilium/">a separate Trilium guide</a>.
+Unlike Obsidian, it uses an SQLite database and a note tree (technically a graph thanks to note cloning, though it works like a tree) instead of scattered plain files.</p>
+<p><img alt="Relation map in Trilium, shown with a family tree example and relation attributes" loading="lazy" decoding="async" width="941" height="758" src="https://prohomelab.com/_astro/7edc24e9868988b9ca25592266c7dd3c_MD5.ebXvh7tp_ZbU8X4.webp"></p>
+<h3 id="main-features-1">Main features</h3>
+<ul>
+<li>Fully <strong>open-source</strong>, built for <strong>self-hosting</strong></li>
+<li>Web interface plus desktop clients for Windows, macOS, and Linux</li>
+<li>Deep <strong>hierarchical structure</strong> of notes</li>
+<li>Support for <strong>attributes, templates, version history, and cloning</strong></li>
+<li><strong>Sync between devices</strong> out of the box and for free (Obsidian? Never heard of it)</li>
+</ul>
+<h3 id="advantages-1">Advantages</h3>
+<ul>
+<li>Structured knowledge base with attributes and relations</li>
+<li>Lots of built-in tools - diagrams, code blocks, math formulas, maps</li>
+<li>Easy to run on your own server (Docker, NAS)</li>
+<li>Works well for technical documentation and complex reference bases</li>
+</ul>
+<h3 id="drawbacks-1">Drawbacks</h3>
+<ul>
+<li>Steeper learning curve at the start</li>
+<li>Less polished look than Obsidian (though anyone used to MS Word will feel right at home)</li>
+<li>No official mobile app - you use the mobile web UI served from your instance</li>
+</ul>
+<hr>
+<h2 id="comparison-by-key-parameters">Comparison by key parameters</h2>
+<table>
+<thead>
+<tr>
+<th>Parameter</th>
+<th><strong>Obsidian</strong></th>
+<th><strong>Trilium</strong></th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>Storage format</strong></td>
+<td>Local Markdown files</td>
+<td>Built-in SQLite database</td>
+</tr>
+<tr>
+<td><strong>Knowledge organization</strong></td>
+<td>Network of notes, folders, and graph view</td>
+<td>Tree hierarchy with attributes</td>
+</tr>
+<tr>
+<td><strong>Ease of getting started</strong></td>
+<td>High - quick to pick up</td>
+<td>Takes time to learn the tree and attributes</td>
+</tr>
+<tr>
+<td><strong>Extensibility</strong></td>
+<td>Community plugins and themes</td>
+<td>Rich built-in feature set out of the box</td>
+</tr>
+<tr>
+<td><strong>Sync</strong></td>
+<td>Obsidian Sync (paid), Git, or cloud/WebDAV via plugins</td>
+<td>Built-in sync server</td>
+</tr>
+<tr>
+<td><strong>Mobile apps</strong></td>
+<td>Full iOS and Android apps</td>
+<td>Mobile web interface in a browser</td>
+</tr>
+<tr>
+<td><strong>Self-Hosting</strong></td>
+<td>Optional</td>
+<td>Primary workflow</td>
+</tr>
+<tr>
+<td><strong>Best suited for</strong></td>
+<td>Personal notes, Markdown writing, blogs, and Git pipelines</td>
+<td>Knowledge bases, documentation, and hierarchical references</td>
+</tr>
+</tbody>
+</table>
+<hr>
+<h2 id="feature-table">Feature table</h2>
+<table>
+<thead>
+<tr>
+<th>Feature</th>
+<th><strong>Obsidian</strong></th>
+<th><strong>Trilium</strong></th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Markdown editor</td>
+<td>Yes</td>
+<td>Yes (WYSIWYG and auto-formatting)</td>
+</tr>
+<tr>
+<td>Nested notes</td>
+<td>Via folders</td>
+<td>Hierarchical (in the note tree)</td>
+</tr>
+<tr>
+<td>Tags and links</td>
+<td>Yes</td>
+<td>Yes</td>
+</tr>
+<tr>
+<td>Graph view</td>
+<td>Yes</td>
+<td>Yes (via Link Map / Relation Map)</td>
+</tr>
+<tr>
+<td>Embedded images and files</td>
+<td>Yes</td>
+<td>Yes</td>
+</tr>
+<tr>
+<td>Note attributes</td>
+<td>Built-in (Properties / Front Matter)</td>
+<td>Built-in</td>
+</tr>
+<tr>
+<td>Versioning</td>
+<td>Built-in (File Recovery) or via Git</td>
+<td>Built-in</td>
+</tr>
+<tr>
+<td>Templates</td>
+<td>Built-in (core), extended via plugins</td>
+<td>Built-in</td>
+</tr>
+<tr>
+<td>API and scripts</td>
+<td>Via plugins (JS/Templater)</td>
+<td>Built-in (JS API and REST ETAPI)</td>
+</tr>
+<tr>
+<td>Diagrams and flowcharts</td>
+<td>Built-in (Mermaid, Canvas), Excalidraw via plugin</td>
+<td>Built-in</td>
+</tr>
+<tr>
+<td>Themes and customization</td>
+<td>Huge selection of themes and CSS</td>
+<td>Limited</td>
+</tr>
+<tr>
+<td>Web interface</td>
+<td>No (Publish is read-only static hosting; web editor via third-party Docker image)</td>
+<td>Built-in out of the box</td>
+</tr>
+<tr>
+<td>Self-Hosting</td>
+<td>Via Git or a third-party sync plugin</td>
+<td>Primary workflow</td>
+</tr>
+</tbody>
+</table>
+<hr>
+<h2 id="choosing---who-should-pick-what">Choosing - who should pick what</h2>
+<table>
+<thead>
+<tr>
+<th>Scenario</th>
+<th>Recommendation</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Start fast and write notes in plain Markdown</td>
+<td><strong>Obsidian</strong></td>
+</tr>
+<tr>
+<td>Build a hierarchical knowledge base with attributes and scripts</td>
+<td><strong>Trilium</strong></td>
+</tr>
+<tr>
+<td>Work with local files, Git, and external editors</td>
+<td><strong>Obsidian</strong></td>
+</tr>
+<tr>
+<td>Self-hosting, open source, and a built-in sync server out of the box</td>
+<td><strong>Trilium</strong></td>
+</tr>
+</tbody>
+</table>
+<hr>
+<h2 id="conclusion">Conclusion</h2>
+<p><strong>Obsidian</strong> fits best when you want plain text files, an easy start, Git integration, and flexibility through plugins.
+<strong>Trilium</strong> wins when you want a single <strong>structured knowledge base</strong> on your own server with attributes, templates, and free sync without wiring together dozens of add-ons.</p>
+<p>And if both feel too heavy and you only need a fast scratchpad for short thoughts and links, check out <a href="https://prohomelab.com/en/posts/memos/">Memos</a>.</p>
+<blockquote>
+<p>A tip from prohomelab: if you want to start with a tool that has plenty of tutorials and ready-made templates, start with Obsidian.
+If you need a deep hierarchy and built-in sync, and extra visual polish just gets in your way, go with Trilium.</p>
+</blockquote>
+<hr>
+<h3 id="useful-links">Useful links</h3>
+<ul>
+<li><a href="https://obsidian.md/">Official Obsidian website</a></li>
+<li><a href="https://github.com/TriliumNext/Trilium">Trilium repository on GitHub</a></li>
+<li><a href="https://docs.triliumnotes.org/">Trilium documentation</a></li>
+<li><a href="https://forum.obsidian.md/">Obsidian community</a></li>
+<li><a href="https://www.androidauthority.com/trilium-next-hands-on-3547267/">TriliumNext review on AndroidAuthority</a></li>
+</ul>]]></content:encoded>
+    </item>
+    <item>
+      <title>Trilium - Installing and Setting Up a Note-Taking System</title>
+      <link>https://prohomelab.com/en/posts/trilium/</link>
+      <guid isPermaLink="true">https://prohomelab.com/en/posts/trilium/</guid>
+      <pubDate>Thu, 30 Oct 2025 00:00:00 GMT</pubDate>
+      <dc:creator>Stilicho2011</dc:creator>
+      <category>Personal Knowledge Base</category>
+      <category>PKM</category>
+      <category>Self-Hosting</category>
+      <category>Trilium</category>
+      <category>Docker</category>
+      <description>A step-by-step guide to installing and configuring Trilium for organizing notes and knowledge bases on a personal server. Covers installation via Docker, web interface setup, users, and recommendations for effective note management.</description>
+      <content:encoded><![CDATA[<h2 id="why-you-need-trilium-and-pkm-tools-at-all">Why you need Trilium and PKM tools at all</h2>
+<p>The real issue is rarely a lack of information - it's that links, drafts, and working notes end up scattered across a dozen places, and a month later you can't rebuild the context. Add to that the steady stream of apps trying to convince you that your brain shouldn't hold anything in memory at all, as if you were a computer with fixed RAM. (Spoiler: that's not how it works.) <strong>Personal Knowledge Management (PKM)</strong> systems exist to bring order to that mess.</p>
+<p><img alt="Trilium interface: demo note tree with formatting examples" loading="lazy" decoding="async" width="1295" height="929" src="https://prohomelab.com/_astro/15db259765dcfeebb94a9cbcffac31fc_MD5.y-ynFrdl_ZFhebz.webp"></p>
+<p>They let you:</p>
+<ul>
+<li><strong>collect</strong> scattered notes, ideas, links, and drafts in one place;</li>
+<li><strong>combine</strong> different formats (text, images, diagrams, tables, code) in a single database;</li>
+<li><strong>find connections</strong> between notes via links, graphs, search, and attributes;</li>
+<li><strong>grow your notes</strong> - not just dump facts, but link, expand, and reorganize them;</li>
+<li><strong>export and back up</strong> everything so you're not tied to someone else's cloud.</li>
+</ul>
+<p>Classic tools like <a href="https://prohomelab.com/en/posts/trilium-vs-obsidian/">Obsidian</a> or Notion give you either a file-based approach (Markdown plus plugins) or a cloud ecosystem with external limitations, which becomes a barrier on its own. <strong>Obsidian</strong>, <strong>Notion</strong>, and <strong>Joplin</strong> all have their place, but Trilium takes a <strong>hybrid approach</strong>: a deep tree hierarchy, database-style logic, and full self-hosting. Keep in mind that Obsidian and Notion aren't open-source, and Joplin has plenty of limitations of its own.</p>
+<p><a href="https://triliumnotes.org">Trilium</a> is actively maintained by the community as the successor to the original project started by developer zadam. For a while the fork lived under the name TriliumNext, until in 2025 the original author handed the main repository and name back - so it's simply Trilium again.</p>
+<p>Unlike plain note apps, Trilium treats every note as a data object with fields, templates, relations, attributes, and visualizations. With a couple dozen notes you barely notice; once your database hits hundreds or thousands, the difference stands out immediately.</p>
+<h2 id="what-trilium-is-and-what-it-can-do">What Trilium is and what it can do</h2>
+<p>Here is what you get out of the box (the setup example below pins <code>v0.104.1</code>):</p>
+<ul>
+<li>notes organized into a tree of arbitrary depth, with the ability to clone a single note into multiple branches;</li>
+<li>a WYSIWYG editor with tables, images, <a href="https://docs.triliumnotes.org/user-guide/note-types/text.html">math formulas</a>, and <a href="https://docs.triliumnotes.org/user-guide/note-types/text/markdown-formatting.html">automatic Markdown formatting</a>;</li>
+<li>editing <a href="https://docs.triliumnotes.org/user-guide/note-types/code.html">code notes</a> with syntax highlighting;</li>
+<li><a href="https://docs.triliumnotes.org/user-guide/concepts/navigation.html">fast navigation</a>, full-text search, and <a href="https://docs.triliumnotes.org/user-guide/concepts/navigation/note-hoisting.html">note hoisting</a> to focus on a subtree;</li>
+<li><a href="https://docs.triliumnotes.org/user-guide/concepts/notes/note-revisions.html">note revision history</a>;</li>
+<li><a href="https://docs.triliumnotes.org/user-guide/advanced-usage/attributes.html">attributes</a> for sorting, queries, and <a href="https://docs.triliumnotes.org/user-guide/scripts.html">scripted automation</a>;</li>
+<li>built-in <a href="https://prohomelab.com/en/posts/authentik-overview-proxy-oidc/">OpenID</a> and <a href="https://prohomelab.com/en/posts/totp-webauthn-passwordless/">TOTP</a> integration (<a href="https://docs.triliumnotes.org/user-guide/setup/server/mfa.html">MFA documentation</a>);</li>
+<li><a href="https://docs.triliumnotes.org/user-guide/setup/synchronization.html">sync</a> with your own sync server (or via a <a href="https://trilium.cc/paid-hosting">third-party paid host</a>);</li>
+<li><a href="https://docs.triliumnotes.org/user-guide/advanced-usage/sharing.html">publishing individual notes</a> by link;</li>
+<li>per-note <a href="https://docs.triliumnotes.org/user-guide/concepts/notes/protected-notes.html">encryption</a>;</li>
+<li>diagrams powered by <a href="https://excalidraw.com/">Excalidraw</a> (the Canvas note type);</li>
+<li><a href="https://docs.triliumnotes.org/user-guide/note-types/relation-map.html">relation maps</a> and <a href="https://docs.triliumnotes.org/user-guide/note-types/note-map.html">note maps</a>;</li>
+<li>mind maps built on <a href="https://docs.mind-elixir.com/">Mind Elixir</a>;</li>
+<li><a href="https://docs.triliumnotes.org/user-guide/collections/geomap.html">geo maps</a> with location pins and GPX tracks;</li>
+<li><a href="https://docs.triliumnotes.org/user-guide/scripts.html">scripting</a> (see <a href="https://docs.triliumnotes.org/user-guide/advanced-usage/advanced-showcases.html">Advanced Showcases</a>) and a <a href="https://docs.triliumnotes.org/user-guide/advanced-usage/etapi.html">REST API (ETAPI)</a>;</li>
+<li>according to the docs, handles databases of 100,000+ notes smoothly;</li>
+<li>touch-friendly <a href="https://docs.triliumnotes.org/user-guide/setup/mobile-frontend.html">mobile web frontend</a> for phones and tablets;</li>
+<li>built-in <a href="https://docs.triliumnotes.org/user-guide/concepts/themes.html">dark theme</a> plus custom themes;</li>
+<li><a href="https://docs.triliumnotes.org/user-guide/concepts/import-export/import-from-apps/evernote.html">Evernote</a> and <a href="https://docs.triliumnotes.org/user-guide/concepts/import-export/markdown.html">Markdown</a> import/export;</li>
+<li>a <a href="https://docs.triliumnotes.org/user-guide/setup/web-clipper.html">Web Clipper</a> for saving browser content;</li>
+<li>UI customization (sidebar buttons, custom widgets);</li>
+<li><a href="https://docs.triliumnotes.org/user-guide/advanced-usage/metrics.html">metrics</a> ready for a Grafana dashboard.</li>
+</ul>
+<p>More Trilium resources worth bookmarking:</p>
+<ul>
+<li><a href="https://github.com/Nriver/awesome-trilium">awesome-trilium</a> - third-party themes, scripts, and plugins;</li>
+<li><a href="https://trilium.rocks/">TriliumRocks!</a> - guides and tutorials.</li>
+</ul>
+<p><img alt="Note Map of the Trilium demo database - visualization of connections between notes" loading="lazy" decoding="async" width="1068" height="814" src="https://prohomelab.com/_astro/72fa734a275f592d16bec5cfd7a41a5e_MD5.BpyHAWL3_ZNTaIC.webp"></p>
+<p>Trilium treats every note as a database object - with attributes, relations, templates, and built-in visualizations.</p>
+<hr>
+<h2 id="installing-and-configuring-trilium">Installing and configuring Trilium</h2>
+<p>Below is my docker-compose file, assuming I'm using the <a href="https://prohomelab.com/en/posts/traefik-in-docker/">Traefik</a> reverse proxy</p>
+<div class="expressive-code"><link rel="stylesheet" href="https://prohomelab.com/_astro/ec.otfqh.css"><figure class="frame has-title"><figcaption class="header"><span class="title">yaml</span></figcaption><pre data-language="yaml"><code><div class="ec-line"><div class="code"><span style="--0:#1E7734;--1:#85E89D">services</span><span style="--0:#24292E;--1:#E1E4E8">:</span></div></div><div class="ec-line"><div class="code"><span class="indent">  </span><span style="--0:#1E7734;--1:#85E89D">trilium</span><span style="--0:#24292E;--1:#E1E4E8">:                                </span><span style="--0:#616972;--1:#99A0A6"># Define a service named "trilium"</span></div></div><div class="ec-line"><div class="code"><span class="indent">    </span><span style="--0:#1E7734;--1:#85E89D">container_name</span><span style="--0:#24292E;--1:#E1E4E8">: </span><span style="--0:#032F62;--1:#9ECBFF">trilium</span><span style="--0:#24292E;--1:#E1E4E8">               </span><span style="--0:#616972;--1:#99A0A6"># Docker container name (for convenience)</span></div></div><div class="ec-line"><div class="code"><span class="indent">    </span><span style="--0:#1E7734;--1:#85E89D">image</span><span style="--0:#24292E;--1:#E1E4E8">: </span><span style="--0:#032F62;--1:#9ECBFF">triliumnext/trilium:v0.104.1</span><span style="--0:#24292E;--1:#E1E4E8">   </span><span style="--0:#616972;--1:#99A0A6"># Official Trilium image, pinning a specific version. Don't use latest - the official docs explicitly warn that the tag can silently bump the minor version and break sync</span></div></div><div class="ec-line"><div class="code"><span class="indent">    </span><span style="--0:#1E7734;--1:#85E89D">restart</span><span style="--0:#24292E;--1:#E1E4E8">: </span><span style="--0:#032F62;--1:#9ECBFF">always</span><span style="--0:#24292E;--1:#E1E4E8">                       </span><span style="--0:#616972;--1:#99A0A6"># The container will restart automatically on failure or Docker reboot</span></div></div><div class="ec-line"><div class="code"><span class="indent">    </span><span style="--0:#1E7734;--1:#85E89D">environment</span><span style="--0:#24292E;--1:#E1E4E8">:                          </span><span style="--0:#616972;--1:#99A0A6"># Environment variables passed into the container</span></div></div><div class="ec-line"><div class="code"><span class="indent">      </span><span style="--0:#1E7734;--1:#85E89D">TRILIUM_NETWORK_TRUSTEDREVERSEPROXY</span><span style="--0:#24292E;--1:#E1E4E8">: </span><span style="--0:#032F62;--1:#9ECBFF">172.18.0.0/16</span><span style="--0:#24292E;--1:#E1E4E8"> </span><span style="--0:#616972;--1:#99A0A6"># Trusted network for the reverse proxy</span></div></div><div class="ec-line"><div class="code"><span class="indent">      </span><span style="--0:#1E7734;--1:#85E89D">TRILIUM_DATA_DIR</span><span style="--0:#24292E;--1:#E1E4E8">: </span><span style="--0:#032F62;--1:#9ECBFF">/home/node/trilium-data</span><span style="--0:#24292E;--1:#E1E4E8">   </span><span style="--0:#616972;--1:#99A0A6"># Path to the directory where Trilium stores its data inside the container</span></div></div><div class="ec-line"><div class="code"><span class="indent">      </span><span style="--0:#1E7734;--1:#85E89D">TZ</span><span style="--0:#24292E;--1:#E1E4E8">: </span><span style="--0:#032F62;--1:#9ECBFF">${TZ}</span><span style="--0:#24292E;--1:#E1E4E8">                                   </span><span style="--0:#616972;--1:#99A0A6"># Set the timezone from an environment variable (usually defined in .env)</span></div></div><div class="ec-line"><div class="code"><span class="indent">      </span><span style="--0:#1E7734;--1:#85E89D">TRILIUM_MULTIFACTORAUTHENTICATION_OAUTHBASEURL</span><span style="--0:#24292E;--1:#E1E4E8">: </span><span style="--0:#032F62;--1:#9ECBFF">"https://trilium.stilicho.ru"</span></div></div><div class="ec-line"><div class="code"><span class="indent">        </span><span style="--0:#616972;--1:#99A0A6"># Base URL for OIDC callbacks (Trilium needs to know its public address)</span></div></div><div class="ec-line"><div class="code"><span class="indent">      </span><span style="--0:#1E7734;--1:#85E89D">TRILIUM_MULTIFACTORAUTHENTICATION_OAUTHCLIENTID</span><span style="--0:#24292E;--1:#E1E4E8">: </span><span style="--0:#032F62;--1:#9ECBFF">${TRILIUM_CLIENT_ID}</span></div></div><div class="ec-line"><div class="code"><span class="indent">        </span><span style="--0:#616972;--1:#99A0A6"># OAuth client ID (taken from .env or a secret)</span></div></div><div class="ec-line"><div class="code"><span class="indent">      </span><span style="--0:#1E7734;--1:#85E89D">TRILIUM_MULTIFACTORAUTHENTICATION_OAUTHCLIENTSECRET</span><span style="--0:#24292E;--1:#E1E4E8">: </span><span style="--0:#032F62;--1:#9ECBFF">${TRILIUM_CLIENT_SECRET}</span></div></div><div class="ec-line"><div class="code"><span class="indent">        </span><span style="--0:#616972;--1:#99A0A6"># OAuth client secret (also from .env)</span></div></div><div class="ec-line"><div class="code"><span class="indent">      </span><span style="--0:#1E7734;--1:#85E89D">TRILIUM_MULTIFACTORAUTHENTICATION_OAUTHISSUERBASEURL</span><span style="--0:#24292E;--1:#E1E4E8">: </span><span style="--0:#032F62;--1:#9ECBFF">"https://auth.stilicho.ru/application/o/trilium/"</span></div></div><div class="ec-line"><div class="code"><span class="indent">        </span><span style="--0:#616972;--1:#99A0A6"># Identity Provider address (Authentik in this case)</span></div></div><div class="ec-line"><div class="code"><span class="indent">      </span><span style="--0:#1E7734;--1:#85E89D">TRILIUM_MULTIFACTORAUTHENTICATION_OAUTHISSUERNAME</span><span style="--0:#24292E;--1:#E1E4E8">: </span><span style="--0:#032F62;--1:#9ECBFF">"Authentik"</span></div></div><div class="ec-line"><div class="code"><span class="indent">        </span><span style="--0:#616972;--1:#99A0A6"># Name of the auth provider shown in the Trilium UI</span></div></div><div class="ec-line"><div class="code"><span class="indent">      </span><span style="--0:#1E7734;--1:#85E89D">TRILIUM_MULTIFACTORAUTHENTICATION_OAUTHISSUERICON</span><span style="--0:#24292E;--1:#E1E4E8">: </span><span style="--0:#032F62;--1:#9ECBFF">"https://cdn.jsdelivr.net/gh/selfhst/icons/svg/authentik.svg"</span></div></div><div class="ec-line"><div class="code"><span class="indent">        </span><span style="--0:#616972;--1:#99A0A6"># Auth provider icon (a nice UI touch)</span></div></div><div class="ec-line"><div class="code"><span class="indent">    </span><span style="--0:#1E7734;--1:#85E89D">volumes</span><span style="--0:#24292E;--1:#E1E4E8">:                              </span><span style="--0:#616972;--1:#99A0A6"># Mount local directories into the container</span></div></div><div class="ec-line"><div class="code"><span class="indent"><span style="--0:#24292E;--1:#E1E4E8">      </span></span><span style="--0:#24292E;--1:#E1E4E8">- </span><span style="--0:#032F62;--1:#9ECBFF">/home/user/docker/trilium:/home/node/trilium-data</span></div></div><div class="ec-line"><div class="code"><span class="indent">        </span><span style="--0:#616972;--1:#99A0A6"># Main data volume (replaces Trilium's built-in directory)</span></div></div><div class="ec-line"><div class="code"><span class="indent">      </span><span style="--0:#616972;--1:#99A0A6"># If you want the container to inherit the system timezone, uncomment:</span></div></div><div class="ec-line"><div class="code"><span class="indent">      </span><span style="--0:#616972;--1:#99A0A6"># - /etc/localtime:/etc/localtime:ro</span></div></div><div class="ec-line"><div class="code"><span class="indent">        </span><span style="--0:#616972;--1:#99A0A6"># Mount the system's local time into the container (read-only)</span></div></div><div class="ec-line"><div class="code"><span class="indent">    </span><span style="--0:#1E7734;--1:#85E89D">networks</span><span style="--0:#24292E;--1:#E1E4E8">:</span></div></div><div class="ec-line"><div class="code"><span class="indent">      </span><span style="--0:#1E7734;--1:#85E89D">proxy</span><span style="--0:#24292E;--1:#E1E4E8">:                              </span><span style="--0:#616972;--1:#99A0A6"># Attach the container to the external "proxy" network (used by Traefik)</span></div></div><div class="ec-line"><div class="code"><span class="indent">    </span><span style="--0:#1E7734;--1:#85E89D">labels</span><span style="--0:#24292E;--1:#E1E4E8">:                               </span><span style="--0:#616972;--1:#99A0A6"># Labels for Traefik integration (reverse proxy)</span></div></div><div class="ec-line"><div class="code"><span class="indent"><span style="--0:#24292E;--1:#E1E4E8">      </span></span><span style="--0:#24292E;--1:#E1E4E8">- </span><span style="--0:#032F62;--1:#9ECBFF">"traefik.enable=true"</span><span style="--0:#24292E;--1:#E1E4E8">                                      </span><span style="--0:#616972;--1:#99A0A6"># Enable Traefik processing for the container</span></div></div><div class="ec-line"><div class="code"><span class="indent"><span style="--0:#24292E;--1:#E1E4E8">      </span></span><span style="--0:#24292E;--1:#E1E4E8">- </span><span style="--0:#032F62;--1:#9ECBFF">"traefik.http.routers.trilium.entrypoints=web"</span><span style="--0:#24292E;--1:#E1E4E8">             </span><span style="--0:#616972;--1:#99A0A6"># Define the HTTP entrypoint (port 80)</span></div></div><div class="ec-line"><div class="code"><span class="indent"><span style="--0:#24292E;--1:#E1E4E8">      </span></span><span style="--0:#24292E;--1:#E1E4E8">- </span><span style="--0:#032F62;--1:#9ECBFF">"traefik.http.routers.trilium.rule=Host(`trilium.stilicho.ru`)"</span><span style="--0:#24292E;--1:#E1E4E8"> </span><span style="--0:#616972;--1:#99A0A6"># Traffic to this domain is routed to this container</span></div></div><div class="ec-line"><div class="code"><span class="indent"><span style="--0:#24292E;--1:#E1E4E8">      </span></span><span style="--0:#24292E;--1:#E1E4E8">- </span><span style="--0:#032F62;--1:#9ECBFF">"traefik.http.middlewares.trilium-https-redirect.redirectscheme.scheme=https"</span><span style="--0:#24292E;--1:#E1E4E8"> </span><span style="--0:#616972;--1:#99A0A6"># Middleware to redirect HTTP to HTTPS</span></div></div><div class="ec-line"><div class="code"><span class="indent"><span style="--0:#24292E;--1:#E1E4E8">      </span></span><span style="--0:#24292E;--1:#E1E4E8">- </span><span style="--0:#032F62;--1:#9ECBFF">"traefik.http.routers.trilium.middlewares=trilium-https-redirect"</span><span style="--0:#24292E;--1:#E1E4E8"> </span><span style="--0:#616972;--1:#99A0A6"># Apply the redirect middleware to the HTTP route</span></div></div><div class="ec-line"><div class="code"><span class="indent"><span style="--0:#24292E;--1:#E1E4E8">      </span></span><span style="--0:#24292E;--1:#E1E4E8">- </span><span style="--0:#032F62;--1:#9ECBFF">"traefik.http.routers.trilium-secure.entrypoints=websecure"</span><span style="--0:#24292E;--1:#E1E4E8"> </span><span style="--0:#616972;--1:#99A0A6"># Define the HTTPS entrypoint (port 443)</span></div></div><div class="ec-line"><div class="code"><span class="indent"><span style="--0:#24292E;--1:#E1E4E8">      </span></span><span style="--0:#24292E;--1:#E1E4E8">- </span><span style="--0:#032F62;--1:#9ECBFF">"traefik.http.routers.trilium-secure.rule=Host(`trilium.stilicho.ru`)"</span><span style="--0:#24292E;--1:#E1E4E8"> </span><span style="--0:#616972;--1:#99A0A6"># HTTPS route for the same domain</span></div></div><div class="ec-line"><div class="code"><span class="indent"><span style="--0:#24292E;--1:#E1E4E8">      </span></span><span style="--0:#24292E;--1:#E1E4E8">- </span><span style="--0:#032F62;--1:#9ECBFF">"traefik.http.routers.trilium-secure.tls=true"</span><span style="--0:#24292E;--1:#E1E4E8"> </span><span style="--0:#616972;--1:#99A0A6"># Enable TLS (HTTPS)</span></div></div><div class="ec-line"><div class="code"><span class="indent"><span style="--0:#24292E;--1:#E1E4E8">      </span></span><span style="--0:#24292E;--1:#E1E4E8">- </span><span style="--0:#032F62;--1:#9ECBFF">"traefik.http.routers.trilium-secure.tls.certresolver=cloudflare"</span><span style="--0:#24292E;--1:#E1E4E8"> </span><span style="--0:#616972;--1:#99A0A6"># Let's Encrypt certificate resolver via Cloudflare</span></div></div><div class="ec-line"><div class="code"><span class="indent"><span style="--0:#24292E;--1:#E1E4E8">      </span></span><span style="--0:#24292E;--1:#E1E4E8">- </span><span style="--0:#032F62;--1:#9ECBFF">"traefik.http.routers.trilium-secure.service=trilium"</span><span style="--0:#24292E;--1:#E1E4E8"> </span><span style="--0:#616972;--1:#99A0A6"># Bind the HTTPS route to the Trilium service</span></div></div><div class="ec-line"><div class="code"><span class="indent"><span style="--0:#24292E;--1:#E1E4E8">      </span></span><span style="--0:#24292E;--1:#E1E4E8">- </span><span style="--0:#032F62;--1:#9ECBFF">"traefik.http.services.trilium.loadbalancer.server.port=8080"</span><span style="--0:#24292E;--1:#E1E4E8"> </span><span style="--0:#616972;--1:#99A0A6"># Specify the internal port Trilium listens on in the container</span></div></div><div class="ec-line"><div class="code"><span class="indent"><span style="--0:#24292E;--1:#E1E4E8">      </span></span><span style="--0:#24292E;--1:#E1E4E8">- </span><span style="--0:#032F62;--1:#9ECBFF">"traefik.docker.network=proxy"</span><span style="--0:#24292E;--1:#E1E4E8"> </span><span style="--0:#616972;--1:#99A0A6"># Tell Traefik to look for the container in the "proxy" network</span></div></div><div class="ec-line"><div class="code">
+</div></div><div class="ec-line"><div class="code"><span style="--0:#1E7734;--1:#85E89D">networks</span><span style="--0:#24292E;--1:#E1E4E8">:</span></div></div><div class="ec-line"><div class="code"><span class="indent">  </span><span style="--0:#1E7734;--1:#85E89D">proxy</span><span style="--0:#24292E;--1:#E1E4E8">:                                  </span><span style="--0:#616972;--1:#99A0A6"># Definition of the external network for talking to Traefik</span></div></div><div class="ec-line"><div class="code"><span class="indent">    </span><span style="--0:#1E7734;--1:#85E89D">external</span><span style="--0:#24292E;--1:#E1E4E8">: </span><span style="--0:#005CC5;--1:#79B8FF">true</span><span style="--0:#24292E;--1:#E1E4E8">                        </span><span style="--0:#616972;--1:#99A0A6"># The network was already created earlier (don't recreate)</span></div></div></code></pre><div class="copy"><div aria-live="polite"></div><button title="Copy to clipboard" data-copied="Copied!" data-code="services:  trilium:                                # Define a service named &#x22;trilium&#x22;    container_name: trilium               # Docker container name (for convenience)    image: triliumnext/trilium:v0.104.1   # Official Trilium image, pinning a specific version. Don&#x27;t use latest - the official docs explicitly warn that the tag can silently bump the minor version and break sync    restart: always                       # The container will restart automatically on failure or Docker reboot    environment:                          # Environment variables passed into the container      TRILIUM_NETWORK_TRUSTEDREVERSEPROXY: 172.18.0.0/16 # Trusted network for the reverse proxy      TRILIUM_DATA_DIR: /home/node/trilium-data   # Path to the directory where Trilium stores its data inside the container      TZ: ${TZ}                                   # Set the timezone from an environment variable (usually defined in .env)      TRILIUM_MULTIFACTORAUTHENTICATION_OAUTHBASEURL: &#x22;https://trilium.stilicho.ru&#x22;        # Base URL for OIDC callbacks (Trilium needs to know its public address)      TRILIUM_MULTIFACTORAUTHENTICATION_OAUTHCLIENTID: ${TRILIUM_CLIENT_ID}        # OAuth client ID (taken from .env or a secret)      TRILIUM_MULTIFACTORAUTHENTICATION_OAUTHCLIENTSECRET: ${TRILIUM_CLIENT_SECRET}        # OAuth client secret (also from .env)      TRILIUM_MULTIFACTORAUTHENTICATION_OAUTHISSUERBASEURL: &#x22;https://auth.stilicho.ru/application/o/trilium/&#x22;        # Identity Provider address (Authentik in this case)      TRILIUM_MULTIFACTORAUTHENTICATION_OAUTHISSUERNAME: &#x22;Authentik&#x22;        # Name of the auth provider shown in the Trilium UI      TRILIUM_MULTIFACTORAUTHENTICATION_OAUTHISSUERICON: &#x22;https://cdn.jsdelivr.net/gh/selfhst/icons/svg/authentik.svg&#x22;        # Auth provider icon (a nice UI touch)    volumes:                              # Mount local directories into the container      - /home/user/docker/trilium:/home/node/trilium-data        # Main data volume (replaces Trilium&#x27;s built-in directory)      # If you want the container to inherit the system timezone, uncomment:      # - /etc/localtime:/etc/localtime:ro        # Mount the system&#x27;s local time into the container (read-only)    networks:      proxy:                              # Attach the container to the external &#x22;proxy&#x22; network (used by Traefik)    labels:                               # Labels for Traefik integration (reverse proxy)      - &#x22;traefik.enable=true&#x22;                                      # Enable Traefik processing for the container      - &#x22;traefik.http.routers.trilium.entrypoints=web&#x22;             # Define the HTTP entrypoint (port 80)      - &#x22;traefik.http.routers.trilium.rule=Host(&#x60;trilium.stilicho.ru&#x60;)&#x22; # Traffic to this domain is routed to this container      - &#x22;traefik.http.middlewares.trilium-https-redirect.redirectscheme.scheme=https&#x22; # Middleware to redirect HTTP to HTTPS      - &#x22;traefik.http.routers.trilium.middlewares=trilium-https-redirect&#x22; # Apply the redirect middleware to the HTTP route      - &#x22;traefik.http.routers.trilium-secure.entrypoints=websecure&#x22; # Define the HTTPS entrypoint (port 443)      - &#x22;traefik.http.routers.trilium-secure.rule=Host(&#x60;trilium.stilicho.ru&#x60;)&#x22; # HTTPS route for the same domain      - &#x22;traefik.http.routers.trilium-secure.tls=true&#x22; # Enable TLS (HTTPS)      - &#x22;traefik.http.routers.trilium-secure.tls.certresolver=cloudflare&#x22; # Let&#x27;s Encrypt certificate resolver via Cloudflare      - &#x22;traefik.http.routers.trilium-secure.service=trilium&#x22; # Bind the HTTPS route to the Trilium service      - &#x22;traefik.http.services.trilium.loadbalancer.server.port=8080&#x22; # Specify the internal port Trilium listens on in the container      - &#x22;traefik.docker.network=proxy&#x22; # Tell Traefik to look for the container in the &#x22;proxy&#x22; networknetworks:  proxy:                                  # Definition of the external network for talking to Traefik    external: true                        # The network was already created earlier (don&#x27;t recreate)"><div></div></button></div></figure></div>
+<p>and the <code>.env</code> file with variables (swap <code>/home/user/docker/trilium</code> and <code>trilium.stilicho.ru</code> for your own values; configuring the Authentik side is covered in the <a href="https://prohomelab.com/en/posts/authentik-overview-proxy-oidc/">OIDC and Proxy Provider guide</a>):</p>
+<div class="expressive-code"><figure class="frame has-title"><figcaption class="header"><span class="title">env</span></figcaption><pre data-language="env"><code><div class="ec-line"><div class="code"><span style="--0:#616972;--1:#99A0A6"># Timezone</span></div></div><div class="ec-line"><div class="code"><span style="--0:#AE4B07;--1:#FFAB70">TZ</span><span style="--0:#BF3441;--1:#F97583">=</span><span style="--0:#24292E;--1:#E1E4E8">Europe/Moscow</span></div></div><div class="ec-line"><div class="code"><span style="--0:#616972;--1:#99A0A6"># OAuth2 (Authentik)</span></div></div><div class="ec-line"><div class="code"><span style="--0:#AE4B07;--1:#FFAB70">TRILIUM_CLIENT_ID</span><span style="--0:#BF3441;--1:#F97583">=</span><span style="--0:#24292E;--1:#E1E4E8">client-id</span></div></div><div class="ec-line"><div class="code"><span style="--0:#AE4B07;--1:#FFAB70">TRILIUM_CLIENT_SECRET</span><span style="--0:#BF3441;--1:#F97583">=</span><span style="--0:#24292E;--1:#E1E4E8">client-secret</span></div></div></code></pre><div class="copy"><div aria-live="polite"></div><button title="Copy to clipboard" data-copied="Copied!" data-code="# TimezoneTZ=Europe/Moscow# OAuth2 (Authentik)TRILIUM_CLIENT_ID=client-idTRILIUM_CLIENT_SECRET=client-secret"><div></div></button></div></figure></div>
+<div class="phl-callout" data-callout="note">
+<div class="phl-callout-title"><span class="phl-callout-icon" aria-hidden="true"></span><span class="phl-callout-title-text">Note</span></div>
+<div class="phl-callout-content">
+<p>Trilium is also supported on <a href="https://prohomelab.com/en/posts/docker-podman-kubernetes/">Kubernetes</a>, via Cloudron, HomelabOS, a NixOS module, and others.</p>
+</div>
+</div>
+<p>Starting with <strong>Traefik</strong> 3.6.4, strict filtering of encoded URL characters (<code>%2F</code>, <code>%25</code>, <code>%23</code>) was enabled by default, which broke Trilium. Version 3.6.7 reverted that default, but since Traefik v3 defaults shifted across minor releases (covered in more detail in <a href="https://prohomelab.com/en/posts/traefik-in-lxc-part-2/">the Traefik configuration breakdown</a>), it's safer to pin these permissions explicitly in your static <code>traefik.yml</code>:</p>
+<div class="expressive-code"><figure class="frame has-title"><figcaption class="header"><span class="title">yaml</span></figcaption><pre data-language="yaml"><code><div class="ec-line"><div class="code"><span style="--0:#1E7734;--1:#85E89D">entryPoints</span><span style="--0:#24292E;--1:#E1E4E8">:</span></div></div><div class="ec-line"><div class="code"><span class="indent">  </span><span style="--0:#1E7734;--1:#85E89D">websecure</span><span style="--0:#24292E;--1:#E1E4E8">:                              </span><span style="--0:#616972;--1:#99A0A6"># Entrypoint for HTTPS (port 443)</span></div></div><div class="ec-line"><div class="code"><span class="indent">    </span><span style="--0:#1E7734;--1:#85E89D">address</span><span style="--0:#24292E;--1:#E1E4E8">: </span><span style="--0:#032F62;--1:#9ECBFF">":443"</span><span style="--0:#24292E;--1:#E1E4E8">                       </span><span style="--0:#616972;--1:#99A0A6"># Listen on port 443</span></div></div><div class="ec-line"><div class="code"><span class="indent">    </span><span style="--0:#1E7734;--1:#85E89D">http</span><span style="--0:#24292E;--1:#E1E4E8">:                                 </span><span style="--0:#616972;--1:#99A0A6"># HTTP settings for HTTPS</span></div></div><div class="ec-line"><div class="code"><span class="indent">      </span><span style="--0:#1E7734;--1:#85E89D">encodedCharacters</span><span style="--0:#24292E;--1:#E1E4E8">:                  </span><span style="--0:#616972;--1:#99A0A6"># Allowed encoded characters (important for Trilium)</span></div></div><div class="ec-line"><div class="code"><span class="indent">        </span><span style="--0:#1E7734;--1:#85E89D">allowEncodedSlash</span><span style="--0:#24292E;--1:#E1E4E8">: </span><span style="--0:#005CC5;--1:#79B8FF">true</span><span style="--0:#24292E;--1:#E1E4E8">           </span><span style="--0:#616972;--1:#99A0A6"># Allow %2F</span></div></div><div class="ec-line"><div class="code"><span class="indent">        </span><span style="--0:#1E7734;--1:#85E89D">allowEncodedPercent</span><span style="--0:#24292E;--1:#E1E4E8">: </span><span style="--0:#005CC5;--1:#79B8FF">true</span><span style="--0:#24292E;--1:#E1E4E8">         </span><span style="--0:#616972;--1:#99A0A6"># Allow %25</span></div></div><div class="ec-line"><div class="code"><span class="indent">        </span><span style="--0:#1E7734;--1:#85E89D">allowEncodedHash</span><span style="--0:#24292E;--1:#E1E4E8">: </span><span style="--0:#005CC5;--1:#79B8FF">true</span><span style="--0:#24292E;--1:#E1E4E8">            </span><span style="--0:#616972;--1:#99A0A6"># Allow %23</span></div></div></code></pre><div class="copy"><div aria-live="polite"></div><button title="Copy to clipboard" data-copied="Copied!" data-code="entryPoints:  websecure:                              # Entrypoint for HTTPS (port 443)    address: &#x22;:443&#x22;                       # Listen on port 443    http:                                 # HTTP settings for HTTPS      encodedCharacters:                  # Allowed encoded characters (important for Trilium)        allowEncodedSlash: true           # Allow %2F        allowEncodedPercent: true         # Allow %25        allowEncodedHash: true            # Allow %23"><div></div></button></div></figure></div>
+<h3 id="configuration-location">Configuration location</h3>
+<p>By default, <code>config.ini</code>, the database, and other important Trilium files live in the data directory. In the Docker setup above it's mounted to <code>/home/node/trilium-data</code> via <code>TRILIUM_DATA_DIR</code>. For a native host install, override the path in your shell:</p>
+<p><code>export TRILIUM_DATA_DIR=/home/myuser/data/my-trilium-data</code></p>
+<h3 id="disabling-or-changing-the-upload-limit">Disabling or changing the upload limit</h3>
+<p>Builds in the v0.104 line enforced a 250 MB per-file upload limit (later releases removed that cap, leaving only the architectural sync and Node.js/V8 ceiling around 374 MiB). To disable or raise the limit in Docker, add the variable under <code>environment:</code> in your <code>docker-compose.yml</code>:</p>
+<div class="expressive-code"><figure class="frame has-title"><figcaption class="header"><span class="title">yaml</span></figcaption><pre data-language="yaml"><code><div class="ec-line"><div class="code"><span style="--0:#1E7734;--1:#85E89D">environment</span><span style="--0:#24292E;--1:#E1E4E8">:</span></div></div><div class="ec-line"><div class="code"><span class="indent">  </span><span style="--0:#1E7734;--1:#85E89D">TRILIUM_NO_UPLOAD_LIMIT</span><span style="--0:#24292E;--1:#E1E4E8">: </span><span style="--0:#032F62;--1:#9ECBFF">"true"</span></div></div><div class="ec-line"><div class="code"><span class="indent">  </span><span style="--0:#616972;--1:#99A0A6"># or set an explicit cap in megabytes:</span></div></div><div class="ec-line"><div class="code"><span class="indent">  </span><span style="--0:#616972;--1:#99A0A6"># MAX_ALLOWED_FILE_SIZE_MB: "450"</span></div></div></code></pre><div class="copy"><div aria-live="polite"></div><button title="Copy to clipboard" data-copied="Copied!" data-code="environment:  TRILIUM_NO_UPLOAD_LIMIT: &#x22;true&#x22;  # or set an explicit cap in megabytes:  # MAX_ALLOWED_FILE_SIZE_MB: &#x22;450&#x22;"><div></div></button></div></figure></div>
+<p>When running Trilium natively without Docker, pass the same variables via <code>export</code> in the process environment. Keep in mind that Trilium loads attachments fully into memory, so lifting the cap on very large files can trigger out-of-memory crashes and sync failures.</p>
+<h2 id="synchronization">Synchronization</h2>
+<p>Trilium is an "offline-first" note app: it keeps the entire database locally on the desktop or on the server, as in the setup above. When needed, multiple desktop clients can sync automatically with a central server in a "star" topology - see the <a href="https://docs.triliumnotes.org/user-guide/setup/synchronization.html">synchronization documentation</a> for details.</p>
+<p><img alt="Diagram of Trilium&#39;s &quot;star&quot; sync topology: sync server and multiple clients" loading="lazy" decoding="async" width="150" height="150" src="https://prohomelab.com/_astro/5.DebQu7ps_Z2sV3ob.webp"></p>
+<p>Once configured, sync runs automatically in the background with no manual steps.</p>
+<div class="phl-callout" data-callout="note">
+<div class="phl-callout-title"><span class="phl-callout-icon" aria-hidden="true"></span><span class="phl-callout-title-text">Note</span></div>
+<div class="phl-callout-content">
+<p>Obsidian? Never heard of it.</p>
+</div>
+</div>
+<h3 id="setting-up-synchronization">Setting up synchronization</h3>
+<h4 id="security-considerations">Security considerations</h4>
+<p>Don't expose the sync server over plain HTTP - always put it behind HTTPS with a valid SSL certificate.</p>
+<h4 id="syncing-an-existing-desktop-database-to-the-server">Syncing an existing desktop database to the server</h4>
+<p>Use this method when you already have notes in the desktop app and are spinning up a fresh sync server in Docker or on a VPS.</p>
+<ol>
+<li><strong>Deploy the server</strong> - make sure the server container is up, but hasn't been initialized through the web UI yet.</li>
+<li><strong>Configure the desktop app</strong> - open desktop Trilium, go to "Options" -> "Sync" -> "Sync Configuration", enter your server address, and click "Save".</li>
+</ol>
+<p><img alt="Sync tab in Trilium settings - entering the sync server address" loading="lazy" decoding="async" width="933" height="668" src="https://prohomelab.com/_astro/0.CILgRC2R_Z3ABmD.webp"></p>
+<ol start="3">
+<li><strong>Test the sync</strong> - click "Test Sync" to check connectivity. On success, the client starts pushing the database to the server; it may take a while, though you can keep working in the meantime. Once finished, the web interface shows the login screen.</li>
+</ol>
+<h3 id="connecting-a-new-desktop-client-to-the-sync-server">Connecting a new desktop client to the sync server</h3>
+<p>Use this method when the sync server is already running in your homelab and you want to connect another machine to it.</p>
+<ol>
+<li><strong>Install the desktop app</strong> - follow the <a href="https://docs.triliumnotes.org/user-guide/setup/desktop.html">desktop installation guide</a>.</li>
+<li><strong>Initial setup</strong> - on first launch, choose to sync with an existing sync server.</li>
+</ol>
+<p><img alt="Initial setup screen of desktop Trilium: sync with server" loading="lazy" decoding="async" width="852" height="632" src="https://prohomelab.com/_astro/1.Q3CweDD6_JOhcB.webp"></p>
+<ol start="3">
+<li><strong>Server details</strong> - enter the Trilium server URL along with your username and password.</li>
+<li><strong>Finish setup</strong> - click "Finish Setup". Once connected, you'll see the sync screen:</li>
+</ol>
+<p><img alt="Sync startup screen after finishing server setup" loading="lazy" decoding="async" width="854" height="630" src="https://prohomelab.com/_astro/3.DF32_C___1hBNFo.webp"></p>
+<h3 id="mobile-frontend">Mobile frontend</h3>
+<p>Trilium (<a href="https://docs.triliumnotes.org/user-guide/setup/server.html">server version</a>) includes a touch-friendly mobile web interface for phones and tablets. It activates automatically when you log in from a mobile browser.</p>
+<p>There is no separate native Android or iOS app - on a phone you use the mobile web page served by your <a href="https://docs.triliumnotes.org/user-guide/setup/server.html">Trilium server</a>.</p>
+<h4 id="limitations">Limitations</h4>
+<p>The mobile UI only exposes a subset of the desktop features:</p>
+<ul>
+<li>you can browse the entire tree and read or edit any note type, but you can only create plain text notes;</li>
+<li>reading and editing <a href="https://docs.triliumnotes.org/user-guide/concepts/notes/protected-notes.html">protected notes</a> works, but creating new ones isn't supported;</li>
+<li>changing app options isn't supported;</li>
+<li>cloning notes isn't supported;</li>
+<li>uploading attachments isn't supported.</li>
+</ul>
+<h2 id="web-clipper">Web clipper</h2>
+<p><img alt="Trilium Web Clipper browser extension popup" loading="lazy" decoding="async" width="316" height="263" src="https://prohomelab.com/_astro/2.Cbknm4B2_2s7gt0.webp"></p>
+<p>Trilium Web Clipper is a browser extension that saves selected text, screenshots, full pages, and quick notes straight into your Trilium database.</p>
+<p>The repository is hosted <a href="https://github.com/TriliumNext/web-clipper">on GitHub</a>. Firefox and Chrome are officially supported, and the Chrome build works in other Chromium-based browsers too. I use <a href="https://github.com/Nriver/trilium-web-clipper-plus">this extended fork</a>.</p>
+<h3 id="functionality">Functionality</h3>
+<ul>
+<li>clip selected text from the right-click context menu;</li>
+<li>save images and links via the context menu;</li>
+<li>capture a full page from the popup or context menu;</li>
+<li>take a cropped screenshot;</li>
+<li>jot down a short text note from the popup.</li>
+</ul>
+<p>Clippings land as child notes under "Clipper Inbox" - by default inside your <a href="https://docs.triliumnotes.org/user-guide/advanced-usage/advanced-showcases/day-notes.html">day note</a>, though you can change the target. Multiple clips from the same page on the same day are grouped into the same note.</p>
+<h4 id="configuration">Configuration</h4>
+<p>By default, the extension scans local ports to find a running desktop Trilium instance. If you want it to talk to a remote instance or work while the desktop app is closed, point it to your <a href="https://docs.triliumnotes.org/user-guide/setup/server.html">server</a> address in the extension settings.</p>
+<p>If you're still deciding between Trilium's hierarchical database and plain Markdown files, see the <a href="https://prohomelab.com/en/posts/trilium-vs-obsidian/">Trilium vs Obsidian comparison</a>. And if all of this feels like overkill for quick thoughts and links, take a look at <a href="https://prohomelab.com/en/posts/memos/">Memos</a>.</p>]]></content:encoded>
+    </item>
+  </channel>
+</rss>

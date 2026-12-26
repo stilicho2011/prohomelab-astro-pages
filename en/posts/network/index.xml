@@ -1,0 +1,148 @@
+<?xml version="1.0" encoding="utf-8"?>
+<rss version="2.0" xmlns:atom="http://www.w3.org/2005/Atom" xmlns:content="http://purl.org/rss/1.0/modules/content/" xmlns:dc="http://purl.org/dc/elements/1.1/">
+  <channel>
+    <title>Network | ProHomeLab</title>
+    <link>https://prohomelab.com/en/posts/network/</link>
+    <description>Сайт про homelab, self-hosting и IT: инструкции по установке серверов, виртуализация, Docker, Proxmox, безопасность и автоматизация.</description>
+    <language>en</language>
+    <lastBuildDate>Tue, 04 Nov 2025 00:00:00 GMT</lastBuildDate>
+    <generator>ProHomeLab theme for Astro</generator>
+    <atom:link href="https://prohomelab.com/en/posts/network/index.xml" rel="self" type="application/rss+xml" />
+    <item>
+      <title>Split DNS - A Guide from LinuxServer.io</title>
+      <link>https://prohomelab.com/en/posts/split-dns/</link>
+      <guid isPermaLink="true">https://prohomelab.com/en/posts/split-dns/</guid>
+      <pubDate>Tue, 04 Nov 2025 00:00:00 GMT</pubDate>
+      <dc:creator>Stilicho2011</dc:creator>
+      <category>Networking</category>
+      <category>OPNsense</category>
+      <category>pfSense</category>
+      <category>Pi-hole</category>
+      <category>AdGuard</category>
+      <description>Split DNS - configuring domain names with different resolution for the internal network and the internet. Operating principles, advantages, and usage examples.</description>
+      <content:encoded><![CDATA[<h2 id="what-split-dns-is">What Split DNS Is</h2>
+<p><strong>Split DNS</strong> (also called <strong>split-horizon DNS</strong>) resolves the same domain name (for example, <code>stilicho.ru</code>) differently depending on where the query comes from: your internal LAN or the public internet.</p>
+<p>Below is an adapted and expanded guide based on the <a href="https://docs.linuxserver.io/general/split-dns/">LinuxServer.io Split DNS documentation</a>. The diagram below uses <code>my.domain.com</code> from the original LinuxServer.io graphic, while all configuration examples further down use <code>stilicho.ru</code>.</p>
+<p><img alt="Diagram of how split DNS works for internal and external networks" loading="lazy" decoding="async" width="1503" height="1149" src="https://prohomelab.com/_astro/0.C9AubAXH_tR2zx.webp"></p>
+<p>With Split DNS, internal clients receive the local IP address of your reverse proxy while external clients resolve your public IP. Local requests to your services no longer have to bounce out to your router's WAN interface and back:</p>
+<ul>
+<li><strong>Faster within the same subnet.</strong> Inside a single L2 segment, traffic goes straight to the internal server instead of looping through the router. Note that across different VLANs, L3 routing through the router is still required - just without WAN hairpin NAT.</li>
+<li><strong>Real client IPs preserved.</strong> Your reverse proxy sees actual LAN client addresses without NAT masking, making subnet-based allow/deny rules straightforward.</li>
+<li><strong>Works without internet access.</strong> Internal services remain reachable by domain name even if your WAN link goes down.</li>
+<li><strong>Independent of external resolvers.</strong> Local resolution keeps working even if your upstream DNS (ISP, Google, Cloudflare, etc.) is unreachable.</li>
+</ul>
+<h2 id="requirements">Requirements</h2>
+<ul>
+<li>An internal reverse proxy <strong>listening on ports 80 and 443</strong> - for example, Traefik (<a href="https://prohomelab.com/en/posts/traefik-in-docker/">in Docker</a> or <a href="https://prohomelab.com/en/posts/traefik-in-lxc-part-1/">in LXC</a>).</li>
+<li>An internal DNS resolver capable of host overrides, DNS rewrites, or hosting local DNS zones.</li>
+</ul>
+<h2 id="common-dns-configurations">Common DNS Configurations</h2>
+<p>All examples below assume your domain is <code>stilicho.ru</code> and your internal reverse proxy sits at <code>10.10.10.10</code>.</p>
+<h3 id="opnsense">OPNsense</h3>
+<p><a href="https://prohomelab.com/en/posts/opnsense-26.1/">OPNsense</a> ships with <a href="https://prohomelab.com/en/posts/dns-over-tls-setup-in-opnsense/">Unbound DNS</a> by default. Go to <code>Services -> Unbound DNS -> Overrides -> Host Overrides</code> and click <code>+</code> (Add):</p>
+<ul>
+<li>Host: <code>*</code></li>
+<li>Domain: <code>stilicho.ru</code></li>
+<li>Type: <code>A</code> (for IPv4 <code>10.10.10.10</code>; choose <code>AAAA</code> if configuring IPv6)</li>
+<li>IP: <code>10.10.10.10</code></li>
+</ul>
+<p>Click <strong>Save</strong>, then <strong>Apply</strong>. In OPNsense 26.1, an <code>A</code> or <code>AAAA</code> override with <code>Host: *</code> creates an Unbound <code>redirect</code> zone plus a record for the root domain itself. That means both <code>stilicho.ru</code> and <code>*.stilicho.ru</code> are already covered, and no separate override with an empty <code>Host</code> is needed.</p>
+<h3 id="pfsense">pfSense</h3>
+<p>In pfSense (DNS Resolver / Unbound), the form under <code>Services -> DNS Resolver -> General Settings -> Host Overrides</code> rejects <code>*</code> in the <code>Host</code> field during validation.</p>
+<ul>
+<li>If you only expose a few services, adding individual Host Overrides per subdomain (<code>Host</code>, <code>Domain</code>, <code>IP Address</code>) is the cleanest approach.</li>
+<li>If you want a wildcard covering <code>stilicho.ru</code> and all its subdomains, Netgate documents using <strong>Custom Options</strong> under <code>Services -> DNS Resolver -> General Settings</code> (click <strong>Display Custom Options</strong>):</li>
+</ul>
+<div class="expressive-code"><link rel="stylesheet" href="https://prohomelab.com/_astro/ec.otfqh.css"><figure class="frame"><figcaption class="header"></figcaption><pre data-language="text"><code><div class="ec-line"><div class="code"><span style="--0:#24292e;--1:#e1e4e8">server:</span></div></div><div class="ec-line"><div class="code"><span style="--0:#24292e;--1:#e1e4e8">local-zone: "stilicho.ru" redirect</span></div></div><div class="ec-line"><div class="code"><span style="--0:#24292e;--1:#e1e4e8">local-data: "stilicho.ru 86400 IN A 10.10.10.10"</span></div></div></code></pre><div class="copy"><div aria-live="polite"></div><button title="Copy to clipboard" data-copied="Copied!" data-code="server:local-zone: &#x22;stilicho.ru&#x22; redirectlocal-data: &#x22;stilicho.ru 86400 IN A 10.10.10.10&#x22;"><div></div></button></div></figure></div>
+<p>Keep Netgate's caveat in mind: existing GUI Host Overrides or Domain Overrides for the same domain can conflict with <code>local-zone ... redirect</code>.</p>
+<h3 id="pi-hole-and-dnsmasq">Pi-hole and dnsmasq</h3>
+<p>In Pi-hole v6+, loading custom files from <code>/etc/dnsmasq.d/</code> is disabled by default (the embedded video was recorded on v5). Enable it first:</p>
+<div class="expressive-code"><figure class="frame is-terminal"><figcaption class="header"><span class="title"></span><span class="sr-only">Terminal window</span></figcaption><pre data-language="bash"><code><div class="ec-line"><div class="code"><span style="--0:#6F42C1;--1:#B392F0">sudo</span><span style="--0:#24292E;--1:#E1E4E8"> </span><span style="--0:#032F62;--1:#9ECBFF">pihole-FTL</span><span style="--0:#24292E;--1:#E1E4E8"> </span><span style="--0:#005CC5;--1:#79B8FF">--config</span><span style="--0:#24292E;--1:#E1E4E8"> </span><span style="--0:#032F62;--1:#9ECBFF">misc.etc_dnsmasq_d</span><span style="--0:#24292E;--1:#E1E4E8"> </span><span style="--0:#005CC5;--1:#79B8FF">true</span></div></div></code></pre><div class="copy"><div aria-live="polite"></div><button title="Copy to clipboard" data-copied="Copied!" data-code="sudo pihole-FTL --config misc.etc_dnsmasq_d true"><div></div></button></div></figure></div>
+<p>Create <code>/etc/dnsmasq.d/stilicho.conf</code> with:</p>
+<div class="expressive-code"><figure class="frame"><figcaption class="header"></figcaption><pre data-language="text"><code><div class="ec-line"><div class="code"><span style="--0:#24292e;--1:#e1e4e8">address=/stilicho.ru/10.10.10.10</span></div></div></code></pre><div class="copy"><div aria-live="polite"></div><button title="Copy to clipboard" data-copied="Copied!" data-code="address=/stilicho.ru/10.10.10.10"><div></div></button></div></figure></div>
+<p>Then restart <code>pihole-FTL</code> so it picks up the new file (<code>pihole reloaddns</code> does not re-read <code>.conf</code> files):</p>
+<div class="expressive-code"><figure class="frame is-terminal"><figcaption class="header"><span class="title"></span><span class="sr-only">Terminal window</span></figcaption><pre data-language="bash"><code><div class="ec-line"><div class="code"><span style="--0:#6F42C1;--1:#B392F0">sudo</span><span style="--0:#24292E;--1:#E1E4E8"> </span><span style="--0:#032F62;--1:#9ECBFF">systemctl</span><span style="--0:#24292E;--1:#E1E4E8"> </span><span style="--0:#032F62;--1:#9ECBFF">restart</span><span style="--0:#24292E;--1:#E1E4E8"> </span><span style="--0:#032F62;--1:#9ECBFF">pihole-FTL</span></div></div></code></pre><div class="copy"><div aria-live="polite"></div><button title="Copy to clipboard" data-copied="Copied!" data-code="sudo systemctl restart pihole-FTL"><div></div></button></div></figure></div>
+<p>If Pi-hole runs in Docker, restart the container instead (<code>docker restart &#x3C;container_name></code>). For just one or two directives in Pi-hole v6, you can skip <code>etc_dnsmasq_d</code> altogether and use <code>misc.dnsmasq_lines</code> in <code>/etc/pihole/pihole.toml</code> or via <code>Settings -> All Settings -> Miscellaneous</code> in the web UI.</p>
+<p>One scope detail to keep in mind: <code>address=/stilicho.ru/10.10.10.10</code> returns the local <code>A</code> record for <code>stilicho.ru</code> and <code>*.stilicho.ru</code>. If your public DNS publishes <code>AAAA</code> records and LAN clients use IPv6, <code>AAAA</code> lookups may still go upstream and return a public IPv6 address unless IPv6 is also handled or disabled for that domain.</p>
+<h3 id="adguard-home">AdGuard Home</h3>
+<p>Go to <code>Filters -> DNS rewrites -> Add DNS rewrite</code>:</p>
+<ul>
+<li>Domain name: <code>*.stilicho.ru</code></li>
+<li>IP Address: <code>10.10.10.10</code></li>
+</ul>
+<p>In AdGuard Home <code>DNS rewrites</code>, <code>*.stilicho.ru</code> matches subdomains only. If you also need the apex domain <code>stilicho.ru</code> routed to your reverse proxy, add a separate rewrite entry for <code>stilicho.ru</code>.</p>
+<h2 id="wireguard-gotcha">WireGuard Gotcha</h2>
+<p>If you host a WireGuard endpoint on the same domain (for instance, <code>wg.stilicho.ru</code>), do not split that subdomain to your reverse proxy's LAN IP. Otherwise, when a phone or laptop roams between Wi-Fi and mobile data, it will resolve the VPN endpoint to the local proxy address and drop the tunnel.</p>
+<p>In AdGuard Home, the intended way to carve out an exception from a wildcard rule in <code>Filters -> DNS rewrites</code> is to add a rewrite pointing <code>wg.stilicho.ru</code> to <code>wg.stilicho.ru</code>. Web UI validation mistakenly blocked that rule in v1.0.0, which was fixed in v1.0.1. If you are still on v1.0.0, you can achieve the same exclusion under <code>Filters -> Custom filtering rules</code>:</p>
+<div class="expressive-code"><figure class="frame"><figcaption class="header"></figcaption><pre data-language="text"><code><div class="ec-line"><div class="code"><span style="--0:#24292e;--1:#e1e4e8">||stilicho.ru^$dnsrewrite=10.10.10.10</span></div></div><div class="ec-line"><div class="code"><span style="--0:#24292e;--1:#e1e4e8">@@||wg.stilicho.ru^$dnsrewrite</span></div></div></code></pre><div class="copy"><div aria-live="polite"></div><button title="Copy to clipboard" data-copied="Copied!" data-code="||stilicho.ru^$dnsrewrite=10.10.10.10@@||wg.stilicho.ru^$dnsrewrite"><div></div></button></div></figure></div>
+<h2 id="nat-reflection--nat-loopback--hairpin-nat">NAT Reflection / NAT Loopback / Hairpin NAT</h2>
+<p><strong>NAT Reflection</strong> (also known as NAT Loopback or Hairpin NAT) is the router-level alternative to Split DNS. It lets LAN devices reach internal services via your public WAN IP by rewriting the destination with DNAT. When the client and server live on the same subnet, hairpin NAT usually needs SNAT (masquerading) on the return path as well so reply packets flow back through the router instead of breaking on asymmetric routing. As a result, local traffic still hits the router, and your reverse proxy often sees the router's IP instead of the client's real address.</p>
+<p>Also keep Cloudflare proxying (the orange cloud) in mind. When it is enabled, public DNS returns Cloudflare's IP rather than your router's WAN IP, so local traffic goes out to Cloudflare and your router's NAT Reflection rule never triggers. Split DNS avoids this completely.</p>]]></content:encoded>
+    </item>
+    <item>
+      <title>Virtualizing a Router in Proxmox - Pros, Cons, and Pitfalls</title>
+      <link>https://prohomelab.com/en/posts/router-virtualization-pros-and-cons/</link>
+      <guid isPermaLink="true">https://prohomelab.com/en/posts/router-virtualization-pros-and-cons/</guid>
+      <pubDate>Mon, 14 Jul 2025 00:00:00 GMT</pubDate>
+      <dc:creator>Stilicho2011</dc:creator>
+      <category>Networking</category>
+      <category>Proxmox</category>
+      <category>OPNsense</category>
+      <category>pfSense</category>
+      <category>MikroTik</category>
+      <category>Virtualization</category>
+      <category>Homelab</category>
+      <description>An overview of the advantages and disadvantages of virtualizing a router (OPNsense, pfSense, MikroTik CHR) in Proxmox VE - when it's worth it and when it's better to keep dedicated hardware.</description>
+      <content:encoded><![CDATA[<p>Running a router such as <strong>OPNsense</strong>, <strong>pfSense</strong>, <strong>OpenWrt</strong>, or <strong>MikroTik CHR</strong> inside <strong>Proxmox VE</strong> is one of the most debated setups in homelabbing. On one hand, it saves hardware, power outlets, and lets you snapshot before touching firewall rules. On the other, your entire home network now depends on the hypervisor staying up. Here is a breakdown of the trade-offs and technical details.</p>
+<blockquote>
+<p>If you found this article useful, you can support the author on <a href="https://boosty.to/stilicho2011">Boosty</a>.</p>
+</blockquote>
+<h2 id="why-virtualize-a-router">Why Virtualize a Router</h2>
+<p>Consolidation is the main reason. When a Proxmox VE host is already running 24/7, putting the router in a VM is often cheaper and simpler than buying and maintaining another mini-PC or dedicated appliance. It is also a convenient way to test <a href="https://prohomelab.com/en/posts/opnsense-26.1/">OPNsense</a>, <a href="https://prohomelab.com/en/posts/opnsense-firewall-segmentation/">VLAN segmentation</a>, or firewall rule changes with snapshots as a safety net.</p>
+<h2 id="advantages-of-running-a-router-in-proxmox">Advantages of Running a Router in Proxmox</h2>
+<ul>
+<li><strong>Hardware and power savings.</strong> One box handles both your services and routing, without an extra physical appliance.</li>
+<li><strong>Snapshots and quick rollbacks.</strong> Before a major upgrade or routing change, you can snapshot the VM and revert in seconds if something breaks.</li>
+<li><strong>Unified backups and migration.</strong> The router config and entire disk are backed up alongside your other VMs, for example to <a href="https://prohomelab.com/en/posts/proxmox-backup-server-4-2-installation-guide/">Proxmox Backup Server</a>.</li>
+<li><strong>Flexible virtual networking.</strong> Virtual switches (Linux Bridge, Open vSwitch) make it easy to wire the router to other VMs and containers on the same host without extra physical patch cables.</li>
+<li><strong>PCI Passthrough and SR-IOV support.</strong> Physical NICs can be passed straight through to the VM when needed.</li>
+</ul>
+<h2 id="disadvantages-and-pitfalls">Disadvantages and Pitfalls</h2>
+<ul>
+<li><strong>Whole-network dependency on the hypervisor.</strong> If Proxmox crashes or reboots for maintenance (such as a kernel update), routing, DHCP, and internal DNS go down with it.</li>
+<li><strong>Service readiness at boot.</strong> Proxmox naturally boots first as the host, but until the router VM finishes starting, neither the hypervisor nor other guests have a gateway, DHCP, DNS, NTP, or access to network storage (NFS/SMB).</li>
+<li><strong>Virtual NICs and hardware offloading.</strong> <code>Linux Bridge + VirtIO</code> works well as a baseline setup, with actual throughput depending on traffic profile, packet size, CPU, and enabled features like IDS/IPS or VPN. On FreeBSD-based guests, however, offloading settings matter: for pfSense, Netgate specifically recommends verifying that <strong>Disable hardware checksum offload</strong> is enabled (followed by a VM reboot), and in OPNsense you should verify <strong>Hardware CRC</strong>, <strong>TSO</strong>, and <strong>LRO</strong> under <code>Interfaces -> Settings</code>.</li>
+<li><strong>PCI Passthrough limits in a cluster.</strong> Passing through a physical NIC prevents live migration. Automated HA restart on another node is still possible only if a compatible NIC is mapped there via <strong>Proxmox Resource Mapping</strong>, and the target node also has the required networks and VM disks.</li>
+<li><strong>More layers to troubleshoot.</strong> When packets drop, you have to check the physical port and host driver, the virtual bridge or passthrough layer, and the guest router OS.</li>
+</ul>
+<h2 id="vm-or-lxc">VM or LXC</h2>
+<ul>
+<li><strong>VM (KVM/QEMU)</strong> is the only option for <strong>OPNsense</strong>, <strong>pfSense</strong>, and <strong>MikroTik CHR</strong>. OPNsense and pfSense run on FreeBSD, and Proxmox LXC containers share the host Linux kernel so they cannot run non-Linux operating systems. MikroTik CHR is likewise distributed as a standalone guest OS image for hypervisors.</li>
+<li><strong>LXC</strong> is technically possible only for Linux-based distributions such as <strong>OpenWrt</strong>, though a VM is still the safer choice for an edge router thanks to full kernel and network-stack isolation.</li>
+</ul>
+<h2 id="practical-tips">Practical Tips</h2>
+<ul>
+<li><strong>Configure boot order and startup delay.</strong> On the router VM, set <code>Start/Shutdown order</code> (<code>order=1</code>) and a <code>Startup delay</code> so remaining VMs and containers on the same node wait for the network to come up. Keep in mind that VMs managed by Proxmox HA follow HA's own startup ordering rather than the local node boot order.</li>
+<li><strong>Keep an out-of-band path to Proxmox.</strong> Dedicate a management port with a static IP outside the virtual router's DHCP and routing (or rely on IPMI/IP-KVM and a local console). Otherwise, if the router VM hangs, you lose network access to the Proxmox web UI as well.</li>
+<li><strong>Use a UPS and watchdog.</strong> A power blip or host lockup takes down the entire network, so battery backup for both the host and main switch is essential.</li>
+<li><strong>Back up the router config off-host.</strong> Store exported OPNsense/pfSense <code>config.xml</code> files or VM backups separately from the hypervisor's own storage pool.</li>
+<li><strong>Think through clustering and HA.</strong> High availability in a <a href="https://prohomelab.com/en/posts/proxmox-cluster/">Proxmox VE cluster</a> requires <a href="https://prohomelab.com/en/posts/proxmox-cluster-types/">shared or replicated storage</a> and matching WAN/LAN switching across nodes, which adds real complexity.</li>
+</ul>
+<h2 id="when-it-makes-sense---and-when-it-doesnt">When It Makes Sense - and When It Doesn't</h2>
+<p>Virtualizing your router makes sense if:</p>
+<ul>
+<li>you want to test a router setup without buying a dedicated mini-PC for it;</li>
+<li>on a single host, you know exactly what breaks during a reboot and have a working way to reach Proxmox via a static management IP or console;</li>
+<li>brief network downtime during hypervisor maintenance is acceptable.</li>
+</ul>
+<p>Stick with a dedicated physical router if:</p>
+<ul>
+<li>you frequently reboot the server for hardware swaps, experiments, or lab rebuilds;</li>
+<li>the network needs to stay online reliably (remote work, smart home, other household users) and you do not run an HA cluster;</li>
+<li>you have no out-of-band way to reach the Proxmox host if the router VM fails to boot.</li>
+</ul>
+<h2 id="bottom-line">Bottom Line</h2>
+<p>For a homelab, a virtualized router in Proxmox VE is a practical, cost-effective setup once you configure guest startup delays, check VirtIO/offloading settings, and keep an independent management path to the host. If your home network needs to stay online regardless of server tinkering, a separate hardware gateway removes that shared point of failure.</p>]]></content:encoded>
+    </item>
+  </channel>
+</rss>

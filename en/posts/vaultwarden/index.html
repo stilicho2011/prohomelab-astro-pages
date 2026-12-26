@@ -1,0 +1,720 @@
+<!DOCTYPE html><html lang="en" dir="ltr" data-scheme="prohomelab" data-theme="light" data-mode="system" data-default-mode="system" data-mode-switch="1" data-fluid="1" data-social-colors="hover" style="--phl-content-width: 48rem"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><script>(function(){const cur = "en";
+const alts = {"ru":"/posts/vaultwarden/"};
+
+      try {
+        const p = localStorage.getItem('phl-lang');
+        if (p && p !== cur && alts[p]) location.replace(alts[p] + location.hash);
+      } catch (e) {}
+    })();</script><title>How to Install Vaultwarden with Docker Compose | ProHomeLab</title><meta name="description" content="Run Vaultwarden locally, put it behind Traefik, connect Bitwarden clients and set up Authentik SSO. Includes a SQLite backup script and a restore test."><link rel="canonical" href="https://prohomelab.com/en/posts/vaultwarden/"><link rel="alternate" hreflang="en" href="https://prohomelab.com/en/posts/vaultwarden/"><link rel="alternate" hreflang="ru-RU" href="https://prohomelab.com/posts/vaultwarden/"><link rel="icon" href="/favicon.ico" sizes="any"><link rel="icon" href="/favicon-32x32.png" type="image/png" sizes="32x32"><link rel="icon" href="/favicon-16x16.png" type="image/png" sizes="16x16"><link rel="apple-touch-icon" href="/apple-touch-icon.png" sizes="180x180"><link rel="manifest" href="/site.webmanifest"><meta property="og:site_name" content="ProHomeLab"><meta property="og:title" content="How to Install Vaultwarden with Docker Compose"><meta property="og:description" content="Run Vaultwarden locally, put it behind Traefik, connect Bitwarden clients and set up Authentik SSO. Includes a SQLite backup script and a restore test."><meta property="og:type" content="article"><meta property="og:url" content="https://prohomelab.com/en/posts/vaultwarden/"><meta property="og:locale" content="en"><meta property="og:image" content="https://prohomelab.com/_astro/featured.awOVf8Pn_1CLhJQ.jpg"><meta property="og:image:alt" content="How to Install Vaultwarden with Docker Compose"><meta property="article:published_time" content="2025-10-29T00:00:00.000Z"><meta property="article:modified_time" content="2026-12-19T00:00:00.000Z"><meta property="article:section" content="Self-Hosting"><meta property="article:tag" content="Vaultwarden"><meta property="article:tag" content="Docker"><meta property="article:tag" content="Self-Hosting"><meta property="article:tag" content="SSO"><meta name="twitter:card" content="summary_large_image"><meta name="yandex-verification" content="103870927"><link rel="alternate" type="application/rss+xml" title="ProHomeLab" href="https://prohomelab.com/en/index.xml"><script type="application/ld+json">{"@context":"https://schema.org","@type":"Article","articleSection":"Self-Hosting","name":"How to Install Vaultwarden with Docker Compose","headline":"How to Install Vaultwarden with Docker Compose","description":"Run Vaultwarden locally, put it behind Traefik, connect Bitwarden clients and set up Authentik SSO. Includes a SQLite backup script and a restore test.","inLanguage":"en","url":"https://prohomelab.com/en/posts/vaultwarden/","author":[{"@type":"Person","name":"Stilicho2011","image":"https://prohomelab.com/avatar-stilicho2011.webp","url":"https://prohomelab.com","sameAs":["https://github.com/stilicho2011/ubuntu_rep","https://t.me/stilicho2011_videos","https://www.youtube.com/@prohomelab","https://boosty.to/stilicho2011"]}],"copyrightYear":"2025","datePublished":"2025-10-29T00:00:00.000Z","dateModified":"2026-12-19T00:00:00.000Z","image":"https://prohomelab.com/_astro/featured.awOVf8Pn_1CLhJQ.jpg","keywords":["Vaultwarden","Docker","Self-Hosting","SSO"],"mainEntityOfPage":"https://prohomelab.com/en/posts/vaultwarden/","wordCount":2776}</script><script type="application/ld+json">{"@context":"https://schema.org","@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"Home","item":"https://prohomelab.com/en/"},{"@type":"ListItem","position":2,"name":"Self-Hosting","item":"https://prohomelab.com/en/posts/selfhosting/"},{"@type":"ListItem","position":3,"name":"How to Install Vaultwarden with Docker Compose","item":"https://prohomelab.com/en/posts/vaultwarden/"}]}</script><script type="application/ld+json">{"@context":"https://schema.org","@type":"VideoObject","name":"How to Install Vaultwarden with Docker Compose","description":"Run Vaultwarden locally, put it behind Traefik, connect Bitwarden clients and set up Authentik SSO. Includes a SQLite backup script and a restore test.","thumbnailUrl":["https://i.ytimg.com/vi/-xjblTAtmmo/maxresdefault.jpg"],"uploadDate":"2025-10-29T00:00:00.000Z","embedUrl":"https://www.youtube.com/embed/-xjblTAtmmo","contentUrl":"https://www.youtube.com/watch?v=-xjblTAtmmo"}</script><script>
+      // Light or dark before first paint, so a dark page never flashes white.
+      // data-mode is the choice (system, light, dark), data-theme the result (light or dark).
+      (() => {
+        const d = document.documentElement;
+        const media = matchMedia('(prefers-color-scheme: dark)');
+        let mode = d.dataset.defaultMode || 'system';
+        if (d.dataset.modeSwitch) {
+          try {
+            const saved = localStorage.getItem('phl-theme');
+            if (saved === 'system' || saved === 'light' || saved === 'dark') mode = saved;
+          } catch (e) {}
+        }
+        const apply = () => {
+          d.dataset.mode = mode;
+          d.dataset.theme = mode === 'system' ? (media.matches ? 'dark' : 'light') : mode;
+        };
+        apply();
+        media.addEventListener('change', () => mode === 'system' && apply());
+        window.__phlSetMode = (next) => {
+          mode = next;
+          try {
+            localStorage.setItem('phl-theme', next);
+          } catch (e) {}
+          apply();
+        };
+      })();
+    </script><style>:root:root{--phl-font-body:-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif, 'Apple Color Emoji', 'Segoe UI Emoji', 'Segoe UI Symbol';--phl-font-heading:-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif, 'Apple Color Emoji', 'Segoe UI Emoji', 'Segoe UI Symbol';--phl-font-mono:'SF Mono', SFMono-Regular, Consolas, 'Liberation Mono', Menlo, Courier, monospace}</style><script>(function(){const ym = {"id":"103870927","webvisor":true,"clickmap":true,"trackLinks":true,"accurateTrackBounce":true,"ecommerce":"dataLayer"};
+const ga = {"id":"G-VRHQGK81S9"};
+const umami = {"src":"https://stats.prohomelab.com/script.js","websiteId":"31518a04-7f00-4d16-99f3-759c057c7bf2","recorder":true,"recorderSrc":"https://stats.prohomelab.com/recorder.js"};
+const consent = "opt-in";
+
+      (() => {
+        let started = false;
+        const add = (src, attrs = {}) => {
+          const s = document.createElement('script');
+          s.async = true;
+          s.src = src;
+          for (const [k, v] of Object.entries(attrs)) s.setAttribute(k, v);
+          document.head.appendChild(s);
+        };
+        window.__phlAnalytics = () => {
+          if (started) return;
+          started = true;
+          if (ym) {
+            window.ym = window.ym || function () { (window.ym.a = window.ym.a || []).push(arguments); };
+            window.ym.l = Date.now();
+            add(`https://mc.yandex.ru/metrika/tag.js?id=${ym.id}`);
+            const opts = { ssr: true, webvisor: ym.webvisor, clickmap: ym.clickmap, accurateTrackBounce: ym.accurateTrackBounce, trackLinks: ym.trackLinks };
+            if (ym.ecommerce) opts.ecommerce = ym.ecommerce;
+            window.ym(Number(ym.id), 'init', opts);
+          }
+          if (ga) {
+            window.dataLayer = window.dataLayer || [];
+            window.gtag = function () { window.dataLayer.push(arguments); };
+            window.gtag('js', new Date());
+            window.gtag('config', ga.id);
+            add(`https://www.googletagmanager.com/gtag/js?id=${ga.id}`);
+          }
+          if (umami) {
+            const attrs = { 'data-website-id': umami.websiteId };
+            if (umami.domains) attrs['data-domains'] = umami.domains;
+            add(umami.src, { ...attrs, defer: '' });
+            if (umami.recorder) add(umami.recorderSrc, { ...attrs, defer: '' });
+          }
+        };
+        let choice = null;
+        try { choice = localStorage.getItem('phl-consent'); } catch (e) {}
+        if (consent !== 'opt-in' || choice === 'granted') window.__phlAnalytics();
+      })();
+    })();</script><style>.topic-tool[data-astro-cid-xsfuzkrw]{margin:0 0 1.5rem}.topic-tool[data-astro-cid-xsfuzkrw] a[data-astro-cid-xsfuzkrw]{align-items:center;min-height:44px;font-weight:600;display:inline-flex}
+</style><link rel="stylesheet" href="/_astro/Base.QrEVh6GL.css"></head><body id="top"><template id="phl-lang-ru"><div class="phl-langbar" lang="ru-RU" role="region" aria-label="Эта страница есть на русском"><div class="phl-langbar-inner"><p>Эта страница есть на русском</p><div class="phl-langbar-actions"><a href="/posts/vaultwarden/" hreflang="ru-RU" data-phl-lang="ru">Читать на русском</a><button type="button" data-phl-lang-stay>Остаться</button></div></div></div></template><script>(function(){const data = {"cur":"en","alts":{"ru":"/posts/vaultwarden/"},"match":{"ru":["ru","uk","be","kk"],"en":["en"]},"byLang":{"ru-ru":"ru","en":"en"},"fallback":"en"};
+
+        (() => {
+          const store = (v) => { try { localStorage.setItem('phl-lang', v); } catch (e) {} };
+          // An explicit choice anywhere (language switcher, the bar) is remembered.
+          document.addEventListener('click', (e) => {
+            const go = e.target.closest('[data-phl-lang]');
+            if (go) return store(go.dataset.phlLang);
+            const link = e.target.closest('a[hreflang]');
+            const key = link && data.byLang[link.getAttribute('hreflang').toLowerCase()];
+            if (key) return store(key);
+            const stay = e.target.closest('[data-phl-lang-stay]');
+            if (stay) { store(data.cur); stay.closest('.phl-langbar')?.remove(); }
+          });
+          let saved = null;
+          try { saved = localStorage.getItem('phl-lang'); } catch (e) {}
+          const list = (navigator.languages && navigator.languages.length ? navigator.languages : [navigator.language || ''])
+            .map((l) => String(l).toLowerCase().split('-')[0]);
+          const fits = (key, code) => (data.match[key] || []).includes(code);
+          // The language this reader reads, for other parts of the page (the analytics banner):
+          // the stored choice, else the page language if the browser fits it, else the first
+          // locale the browser fits, else the fallback, else the page language.
+          window.__phlReaderLocale = () => {
+            if (saved && data.match[saved]) return saved;
+            if (list.some((code) => fits(data.cur, code))) return data.cur;
+            for (const code of list) {
+              const key = Object.keys(data.match).find((k) => fits(k, code));
+              if (key) return key;
+            }
+            return data.fallback || data.cur;
+          };
+          if (saved || !Object.keys(data.alts).length) return;
+          if (list.some((code) => fits(data.cur, code))) return;
+          let target = null;
+          for (const code of list) {
+            target = Object.keys(data.alts).find((key) => fits(key, code)) || null;
+            if (target) break;
+          }
+          if (!target && data.fallback && data.fallback !== data.cur && data.alts[data.fallback]) target = data.fallback;
+          const tpl = target && document.getElementById('phl-lang-' + target);
+          if (tpl) document.body.prepend(tpl.content.cloneNode(true));
+        })();
+      })();</script><a class="phl-skip" href="#phl-content">Skip to content</a><header class="phl-header phl-header-sticky"><div class="phl-header-inner"><a class="phl-brand" href="/en/"><img class="phl-logo phl-logo-light" src="/prohomelab-mark.svg" alt><span class="phl-brand-name">ProHomeLab</span><span class="phl-brand-point" aria-hidden="true"></span></a><nav class="phl-nav" aria-label="Main menu"><ul class="phl-nav-list"><li><a href="/en/blog/">All Articles</a></li><li><details class="phl-dropdown" data-phl-dropdown><summary aria-current="true">Topics<svg xmlns="http://www.w3.org/2000/svg" width="1em" height="1em" viewBox="0 0 24 24" class="phl-icon phl-chevron" aria-hidden="true" focusable="false"><path fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="m6 9l6 6l6-6"/></svg></summary><ul class="phl-dropdown-panel"><li><a href="/en/posts/">Topics</a></li><li><a href="/en/posts/authentik/">Authentik</a></li><li><a href="/en/posts/backup/">Backup</a></li><li><a href="/en/posts/crowdsec/">Crowdsec</a></li><li><a href="/en/posts/docker-ui/">Docker UI</a></li><li><a href="/en/posts/hardware/">Hardware</a></li><li><a href="/en/posts/media-servers/">Media Servers</a></li><li><a href="/en/posts/network/">Network</a></li><li><a href="/en/posts/nextcloud/">Nextcloud</a></li><li><a href="/en/posts/opnsense/">OPNsense</a></li><li><a href="/en/posts/pkm/">PKM</a></li><li><a href="/en/posts/podman/">Podman</a></li><li><a href="/en/posts/proxmox/">Proxmox</a></li><li><a href="/en/posts/selfhosting/">Self-hosting</a></li><li><a href="/en/posts/single-sign-on/">Single Sign On</a></li><li><a href="/en/posts/terraform/">Terraform</a></li><li><a href="/en/posts/traefik/">Traefik</a></li></ul></details></li><li><a href="/en/posts/news/">News</a></li><li><a href="/en/categories/">Categories</a></li><li><a href="/en/tools/">Tools</a></li><li><a href="/en/about/">About</a></li></ul></nav><div class="phl-header-tools phl-has-mobile-menu"><button type="button" class="phl-search-button" data-phl-search-open aria-label="Search" title="Search" hidden><svg xmlns="http://www.w3.org/2000/svg" width="1em" height="1em" viewBox="0 0 24 24" class="phl-icon" aria-hidden="true" focusable="false"><g fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2"><path d="m21 21l-4.34-4.34"/><circle cx="11" cy="11" r="8"/></g></svg></button><dialog class="phl-search" data-phl-search aria-label="Search"><div class="phl-search-box"><div class="phl-search-field"><svg xmlns="http://www.w3.org/2000/svg" width="1em" height="1em" viewBox="0 0 24 24" class="phl-icon" aria-hidden="true" focusable="false"><g fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2"><path d="m21 21l-4.34-4.34"/><circle cx="11" cy="11" r="8"/></g></svg><input type="search" data-phl-search-input placeholder="Search the site" aria-label="Search the site" autocomplete="off" spellcheck="false"><button type="button" class="phl-search-close" data-phl-search-close aria-label="Close"><svg xmlns="http://www.w3.org/2000/svg" width="1em" height="1em" viewBox="0 0 24 24" class="phl-icon" aria-hidden="true" focusable="false"><path fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M18 6L6 18M6 6l12 12"/></svg></button></div><p class="phl-search-status" data-phl-search-status role="status" aria-live="polite"></p><ol class="phl-search-results" data-phl-search-results></ol><button type="button" class="phl-search-more" data-phl-search-more hidden>Show more</button></div></dialog><script>(function(){const options = {"shortcut":true,"pageSize":8,"text":{"noResults":"Nothing found","loading":"Searching","unavailable":"Search works on the built site (astro build)","more":"Show more"}};
+
+  (() => {
+    const open = document.querySelector('[data-phl-search-open]');
+    const dialog = document.querySelector('[data-phl-search]');
+    if (!open || !dialog || typeof dialog.showModal !== 'function') return;
+    const input = dialog.querySelector('[data-phl-search-input]');
+    const list = dialog.querySelector('[data-phl-search-results]');
+    const status = dialog.querySelector('[data-phl-search-status]');
+    const more = dialog.querySelector('[data-phl-search-more]');
+    const t = options.text;
+    let pagefind = null;
+    let failed = false;
+    let results = [];
+    let shown = 0;
+    let query = 0;
+    open.hidden = false;
+
+    const load = async () => {
+      if (pagefind || failed) return pagefind;
+      try {
+        pagefind = await import(/* @vite-ignore */ '/pagefind/pagefind.js');
+        await pagefind.init();
+      } catch (e) {
+        failed = true;
+        pagefind = null;
+      }
+      return pagefind;
+    };
+    const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
+    const render = async () => {
+      const page = results.slice(shown, shown + options.pageSize);
+      const id = query;
+      const data = await Promise.all(page.map((r) => r.data()));
+      if (id !== query) return;
+      for (const d of data) {
+        const li = document.createElement('li');
+        const sub = (d.sub_results || []).filter((x) => x.url !== d.url).slice(0, 2);
+        li.innerHTML =
+          `<a class="phl-search-hit" href="${esc(d.url)}"><span class="phl-search-title">${esc(d.meta?.title || d.url)}</span>` +
+          `<span class="phl-search-excerpt">${d.excerpt || ''}</span></a>` +
+          (sub.length
+            ? `<ul class="phl-search-sub">${sub.map((x) => `<li><a href="${esc(x.url)}">${esc(x.title)}</a></li>`).join('')}</ul>`
+            : '');
+        list.appendChild(li);
+      }
+      shown += page.length;
+      more.hidden = shown >= results.length;
+    };
+    const run = async () => {
+      const term = input.value.trim();
+      const id = ++query;
+      list.innerHTML = '';
+      more.hidden = true;
+      shown = 0;
+      if (!term) { status.textContent = ''; return; }
+      status.textContent = t.loading;
+      const pf = await load();
+      if (id !== query) return;
+      if (!pf) { status.textContent = t.unavailable; return; }
+      const res = await pf.debouncedSearch(term, {}, 200);
+      if (res === null || id !== query) return;
+      results = res.results;
+      status.textContent = results.length ? '' : t.noResults;
+      await render();
+    };
+
+    const show = () => {
+      dialog.showModal();
+      input.focus();
+      input.select();
+      load();
+    };
+    open.addEventListener('click', show);
+    dialog.querySelector('[data-phl-search-close]').addEventListener('click', () => dialog.close());
+    // A click on the backdrop (outside the box) closes the dialog.
+    dialog.addEventListener('click', (e) => { if (e.target === dialog) dialog.close(); });
+    input.addEventListener('input', run);
+    more.addEventListener('click', render);
+    // Enter opens the first result.
+    input.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter') {
+        const first = list.querySelector('a');
+        if (first) { e.preventDefault(); location.href = first.href; }
+      }
+    });
+    if (options.shortcut) {
+      document.addEventListener('keydown', (e) => {
+        if (dialog.open) return;
+        const typing = /^(input|textarea|select)$/i.test(e.target.tagName) || e.target.isContentEditable;
+        if ((e.key === '/' && !typing) || (e.key.toLowerCase() === 'k' && (e.ctrlKey || e.metaKey))) {
+          e.preventDefault();
+          show();
+        }
+      });
+    }
+  })();
+})();</script><ul class="phl-social-links phl-header-social" aria-label="Social links"><li><a href="https://www.youtube.com/@prohomelab" rel="me noopener noreferrer" target="_blank" aria-label="YouTube" title="YouTube" style="--phl-brand-l:#ff0000;--phl-brand-d:#ff0000" data-phl-brand><svg xmlns="http://www.w3.org/2000/svg" width="1em" height="1em" viewBox="0 0 24 24" class="phl-icon" aria-hidden="true" focusable="false"><path fill="currentColor" d="M23.498 6.186a3.02 3.02 0 0 0-2.122-2.136C19.505 3.545 12 3.545 12 3.545s-7.505 0-9.377.505A3.02 3.02 0 0 0 .502 6.186C0 8.07 0 12 0 12s0 3.93.502 5.814a3.02 3.02 0 0 0 2.122 2.136c1.871.505 9.376.505 9.376.505s7.505 0 9.377-.505a3.02 3.02 0 0 0 2.122-2.136C24 15.93 24 12 24 12s0-3.93-.502-5.814M9.545 15.568V8.432L15.818 12z"/></svg></a></li><li><a href="https://github.com/stilicho2011/ubuntu_rep" rel="me noopener noreferrer" target="_blank" aria-label="GitHub" title="GitHub" style="--phl-brand-l:#181717" data-phl-brand><svg xmlns="http://www.w3.org/2000/svg" width="1em" height="1em" viewBox="0 0 24 24" class="phl-icon" aria-hidden="true" focusable="false"><path fill="currentColor" d="M12 .297c-6.63 0-12 5.373-12 12c0 5.303 3.438 9.8 8.205 11.385c.6.113.82-.258.82-.577c0-.285-.01-1.04-.015-2.04c-3.338.724-4.042-1.61-4.042-1.61C4.422 18.07 3.633 17.7 3.633 17.7c-1.087-.744.084-.729.084-.729c1.205.084 1.838 1.236 1.838 1.236c1.07 1.835 2.809 1.305 3.495.998c.108-.776.417-1.305.76-1.605c-2.665-.3-5.466-1.332-5.466-5.93c0-1.31.465-2.38 1.235-3.22c-.135-.303-.54-1.523.105-3.176c0 0 1.005-.322 3.3 1.23c.96-.267 1.98-.399 3-.405c1.02.006 2.04.138 3 .405c2.28-1.552 3.285-1.23 3.285-1.23c.645 1.653.24 2.873.12 3.176c.765.84 1.23 1.91 1.23 3.22c0 4.61-2.805 5.625-5.475 5.92c.42.36.81 1.096.81 2.22c0 1.606-.015 2.896-.015 3.286c0 .315.21.69.825.57C20.565 22.092 24 17.592 24 12.297c0-6.627-5.373-12-12-12"/></svg></a></li><li><a href="https://t.me/stilicho2011_videos" rel="me noopener noreferrer" target="_blank" aria-label="Telegram" title="Telegram" style="--phl-brand-l:#1991cd;--phl-brand-d:#26a5e4" data-phl-brand><svg xmlns="http://www.w3.org/2000/svg" width="1em" height="1em" viewBox="0 0 24 24" class="phl-icon" aria-hidden="true" focusable="false"><path fill="currentColor" d="M11.944 0A12 12 0 0 0 0 12a12 12 0 0 0 12 12a12 12 0 0 0 12-12A12 12 0 0 0 12 0zm4.962 7.224c.1-.002.321.023.465.14a.5.5 0 0 1 .171.325c.016.093.036.306.02.472c-.18 1.898-.962 6.502-1.36 8.627c-.168.9-.499 1.201-.82 1.23c-.696.065-1.225-.46-1.9-.902c-1.056-.693-1.653-1.124-2.678-1.8c-1.185-.78-.417-1.21.258-1.91c.177-.184 3.247-2.977 3.307-3.23c.007-.032.014-.15-.056-.212s-.174-.041-.249-.024q-.159.037-5.061 3.345q-.72.495-1.302.48c-.428-.008-1.252-.241-1.865-.44c-.752-.245-1.349-.374-1.297-.789q.04-.324.893-.663q5.247-2.286 6.998-3.014c3.332-1.386 4.025-1.627 4.476-1.635"/></svg></a></li><li><a href="https://boosty.to/stilicho2011" rel="me noopener noreferrer" target="_blank" aria-label="Boosty" title="Boosty" style="--phl-brand-l:#f05822;--phl-brand-d:#f15f2c" data-phl-brand><svg xmlns="http://www.w3.org/2000/svg" width="1em" height="1em" viewBox="0 0 24 24" class="phl-icon" aria-hidden="true" focusable="false"><path fill="currentColor" d="M2.661 14.337L6.801 0h6.362L11.88 4.444l-.038.077l-3.378 11.733h3.15q-1.982 4.934-3.086 7.733c-5.816-.063-7.442-4.228-6.02-9.155M8.554 24l7.67-11.035h-3.25l2.83-7.073c4.852.508 7.137 4.33 5.791 8.952C20.16 19.81 14.344 24 8.68 24h-.127z"/></svg></a></li></ul><a class="phl-lang-link" href="/posts/vaultwarden/" hreflang="ru-RU" lang="ru-RU" title="Language" data-phl-lang="ru">RU</a><button type="button" class="phl-mode-switch" data-phl-mode-switch data-labels="{&quot;system&quot;:&quot;System&quot;,&quot;light&quot;:&quot;Light&quot;,&quot;dark&quot;:&quot;Dark&quot;}" data-title="Color mode" aria-label="Color mode" title="Color mode"><span class="phl-mode-icon" data-for="system"><svg xmlns="http://www.w3.org/2000/svg" width="1em" height="1em" viewBox="0 0 24 24" class="phl-icon" aria-hidden="true" focusable="false"><g fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2"><rect width="20" height="14" x="2" y="3" rx="2"/><path d="M8 21h8m-4-4v4"/></g></svg></span><span class="phl-mode-icon" data-for="light"><svg xmlns="http://www.w3.org/2000/svg" width="1em" height="1em" viewBox="0 0 24 24" class="phl-icon" aria-hidden="true" focusable="false"><g fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M4.93 4.93l1.41 1.41m11.32 11.32l1.41 1.41M2 12h2m16 0h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/></g></svg></span><span class="phl-mode-icon" data-for="dark"><svg xmlns="http://www.w3.org/2000/svg" width="1em" height="1em" viewBox="0 0 24 24" class="phl-icon" aria-hidden="true" focusable="false"><path fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M20.985 12.486a9 9 0 1 1-9.473-9.472c.405-.022.617.46.402.803a6 6 0 0 0 8.268 8.268c.344-.215.825-.004.803.401"/></svg></span></button><script>
+  (() => {
+    const order = ['system', 'light', 'dark'];
+    const label = (b) => {
+      const mode = document.documentElement.dataset.mode || 'system';
+      const names = JSON.parse(b.dataset.labels || '{}');
+      const text = `${b.dataset.title}: ${names[mode] || mode}`;
+      b.setAttribute('aria-label', text);
+      b.title = text;
+    };
+    document.querySelectorAll('[data-phl-mode-switch]:not([data-ready])').forEach((b) => {
+      b.dataset.ready = '';
+      label(b);
+      b.addEventListener('click', () => {
+        const now = document.documentElement.dataset.mode || 'system';
+        const next = order[(order.indexOf(now) + 1) % order.length];
+        if (window.__phlSetMode) window.__phlSetMode(next);
+        document.querySelectorAll('[data-phl-mode-switch]').forEach(label);
+      });
+    });
+  })();
+</script><details class="phl-mobile-menu" data-phl-dropdown><summary aria-label="Menu"><span class="phl-mobile-open"><svg xmlns="http://www.w3.org/2000/svg" width="1em" height="1em" viewBox="0 0 24 24" class="phl-icon" aria-hidden="true" focusable="false"><path fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 5h16M4 12h16M4 19h16"/></svg></span><span class="phl-mobile-close"><svg xmlns="http://www.w3.org/2000/svg" width="1em" height="1em" viewBox="0 0 24 24" class="phl-icon" aria-hidden="true" focusable="false"><path fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M18 6L6 18M6 6l12 12"/></svg></span></summary><nav class="phl-mobile-panel" aria-label="Main menu"><ul class="phl-mobile-list"><li><a href="/en/blog/">All Articles</a></li><li><details><summary>Topics<svg xmlns="http://www.w3.org/2000/svg" width="1em" height="1em" viewBox="0 0 24 24" class="phl-icon phl-chevron" aria-hidden="true" focusable="false"><path fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="m6 9l6 6l6-6"/></svg></summary><ul><li><a href="/en/posts/">Topics</a></li><li><a href="/en/posts/authentik/">Authentik</a></li><li><a href="/en/posts/backup/">Backup</a></li><li><a href="/en/posts/crowdsec/">Crowdsec</a></li><li><a href="/en/posts/docker-ui/">Docker UI</a></li><li><a href="/en/posts/hardware/">Hardware</a></li><li><a href="/en/posts/media-servers/">Media Servers</a></li><li><a href="/en/posts/network/">Network</a></li><li><a href="/en/posts/nextcloud/">Nextcloud</a></li><li><a href="/en/posts/opnsense/">OPNsense</a></li><li><a href="/en/posts/pkm/">PKM</a></li><li><a href="/en/posts/podman/">Podman</a></li><li><a href="/en/posts/proxmox/">Proxmox</a></li><li><a href="/en/posts/selfhosting/">Self-hosting</a></li><li><a href="/en/posts/single-sign-on/">Single Sign On</a></li><li><a href="/en/posts/terraform/">Terraform</a></li><li><a href="/en/posts/traefik/">Traefik</a></li></ul></details></li><li><a href="/en/posts/news/">News</a></li><li><a href="/en/categories/">Categories</a></li><li><a href="/en/tools/">Tools</a></li><li><a href="/en/about/">About</a></li></ul><ul class="phl-social-links phl-mobile-social" aria-label="Social links"><li><a href="https://www.youtube.com/@prohomelab" rel="me noopener noreferrer" target="_blank" aria-label="YouTube" title="YouTube" style="--phl-brand-l:#ff0000;--phl-brand-d:#ff0000" data-phl-brand><svg xmlns="http://www.w3.org/2000/svg" width="1em" height="1em" viewBox="0 0 24 24" class="phl-icon" aria-hidden="true" focusable="false"><path fill="currentColor" d="M23.498 6.186a3.02 3.02 0 0 0-2.122-2.136C19.505 3.545 12 3.545 12 3.545s-7.505 0-9.377.505A3.02 3.02 0 0 0 .502 6.186C0 8.07 0 12 0 12s0 3.93.502 5.814a3.02 3.02 0 0 0 2.122 2.136c1.871.505 9.376.505 9.376.505s7.505 0 9.377-.505a3.02 3.02 0 0 0 2.122-2.136C24 15.93 24 12 24 12s0-3.93-.502-5.814M9.545 15.568V8.432L15.818 12z"/></svg></a></li><li><a href="https://github.com/stilicho2011/ubuntu_rep" rel="me noopener noreferrer" target="_blank" aria-label="GitHub" title="GitHub" style="--phl-brand-l:#181717" data-phl-brand><svg xmlns="http://www.w3.org/2000/svg" width="1em" height="1em" viewBox="0 0 24 24" class="phl-icon" aria-hidden="true" focusable="false"><path fill="currentColor" d="M12 .297c-6.63 0-12 5.373-12 12c0 5.303 3.438 9.8 8.205 11.385c.6.113.82-.258.82-.577c0-.285-.01-1.04-.015-2.04c-3.338.724-4.042-1.61-4.042-1.61C4.422 18.07 3.633 17.7 3.633 17.7c-1.087-.744.084-.729.084-.729c1.205.084 1.838 1.236 1.838 1.236c1.07 1.835 2.809 1.305 3.495.998c.108-.776.417-1.305.76-1.605c-2.665-.3-5.466-1.332-5.466-5.93c0-1.31.465-2.38 1.235-3.22c-.135-.303-.54-1.523.105-3.176c0 0 1.005-.322 3.3 1.23c.96-.267 1.98-.399 3-.405c1.02.006 2.04.138 3 .405c2.28-1.552 3.285-1.23 3.285-1.23c.645 1.653.24 2.873.12 3.176c.765.84 1.23 1.91 1.23 3.22c0 4.61-2.805 5.625-5.475 5.92c.42.36.81 1.096.81 2.22c0 1.606-.015 2.896-.015 3.286c0 .315.21.69.825.57C20.565 22.092 24 17.592 24 12.297c0-6.627-5.373-12-12-12"/></svg></a></li><li><a href="https://t.me/stilicho2011_videos" rel="me noopener noreferrer" target="_blank" aria-label="Telegram" title="Telegram" style="--phl-brand-l:#1991cd;--phl-brand-d:#26a5e4" data-phl-brand><svg xmlns="http://www.w3.org/2000/svg" width="1em" height="1em" viewBox="0 0 24 24" class="phl-icon" aria-hidden="true" focusable="false"><path fill="currentColor" d="M11.944 0A12 12 0 0 0 0 12a12 12 0 0 0 12 12a12 12 0 0 0 12-12A12 12 0 0 0 12 0zm4.962 7.224c.1-.002.321.023.465.14a.5.5 0 0 1 .171.325c.016.093.036.306.02.472c-.18 1.898-.962 6.502-1.36 8.627c-.168.9-.499 1.201-.82 1.23c-.696.065-1.225-.46-1.9-.902c-1.056-.693-1.653-1.124-2.678-1.8c-1.185-.78-.417-1.21.258-1.91c.177-.184 3.247-2.977 3.307-3.23c.007-.032.014-.15-.056-.212s-.174-.041-.249-.024q-.159.037-5.061 3.345q-.72.495-1.302.48c-.428-.008-1.252-.241-1.865-.44c-.752-.245-1.349-.374-1.297-.789q.04-.324.893-.663q5.247-2.286 6.998-3.014c3.332-1.386 4.025-1.627 4.476-1.635"/></svg></a></li><li><a href="https://boosty.to/stilicho2011" rel="me noopener noreferrer" target="_blank" aria-label="Boosty" title="Boosty" style="--phl-brand-l:#f05822;--phl-brand-d:#f15f2c" data-phl-brand><svg xmlns="http://www.w3.org/2000/svg" width="1em" height="1em" viewBox="0 0 24 24" class="phl-icon" aria-hidden="true" focusable="false"><path fill="currentColor" d="M2.661 14.337L6.801 0h6.362L11.88 4.444l-.038.077l-3.378 11.733h3.15q-1.982 4.934-3.086 7.733c-5.816-.063-7.442-4.228-6.02-9.155M8.554 24l7.67-11.035h-3.25l2.83-7.073c4.852.508 7.137 4.33 5.791 8.952C20.16 19.81 14.344 24 8.68 24h-.127z"/></svg></a></li></ul><p class="phl-mobile-mode"><span>Color mode</span><button type="button" class="phl-mode-switch" data-phl-mode-switch data-labels="{&quot;system&quot;:&quot;System&quot;,&quot;light&quot;:&quot;Light&quot;,&quot;dark&quot;:&quot;Dark&quot;}" data-title="Color mode" aria-label="Color mode" title="Color mode"><span class="phl-mode-icon" data-for="system"><svg xmlns="http://www.w3.org/2000/svg" width="1em" height="1em" viewBox="0 0 24 24" class="phl-icon" aria-hidden="true" focusable="false"><g fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2"><rect width="20" height="14" x="2" y="3" rx="2"/><path d="M8 21h8m-4-4v4"/></g></svg></span><span class="phl-mode-icon" data-for="light"><svg xmlns="http://www.w3.org/2000/svg" width="1em" height="1em" viewBox="0 0 24 24" class="phl-icon" aria-hidden="true" focusable="false"><g fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M4.93 4.93l1.41 1.41m11.32 11.32l1.41 1.41M2 12h2m16 0h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/></g></svg></span><span class="phl-mode-icon" data-for="dark"><svg xmlns="http://www.w3.org/2000/svg" width="1em" height="1em" viewBox="0 0 24 24" class="phl-icon" aria-hidden="true" focusable="false"><path fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M20.985 12.486a9 9 0 1 1-9.473-9.472c.405-.022.617.46.402.803a6 6 0 0 0 8.268 8.268c.344-.215.825-.004.803.401"/></svg></span></button><script>
+  (() => {
+    const order = ['system', 'light', 'dark'];
+    const label = (b) => {
+      const mode = document.documentElement.dataset.mode || 'system';
+      const names = JSON.parse(b.dataset.labels || '{}');
+      const text = `${b.dataset.title}: ${names[mode] || mode}`;
+      b.setAttribute('aria-label', text);
+      b.title = text;
+    };
+    document.querySelectorAll('[data-phl-mode-switch]:not([data-ready])').forEach((b) => {
+      b.dataset.ready = '';
+      label(b);
+      b.addEventListener('click', () => {
+        const now = document.documentElement.dataset.mode || 'system';
+        const next = order[(order.indexOf(now) + 1) % order.length];
+        if (window.__phlSetMode) window.__phlSetMode(next);
+        document.querySelectorAll('[data-phl-mode-switch]').forEach(label);
+      });
+    });
+  })();
+</script></p></nav></details></div></div></header><script>
+  // Close open menus on outside click, on Escape, and when another one opens.
+  (() => {
+    if (window.__phlDropdowns) return;
+    window.__phlDropdowns = true;
+    const all = () => document.querySelectorAll('[data-phl-dropdown][open]');
+    document.addEventListener('click', (e) => {
+      all().forEach((d) => {
+        if (!d.contains(e.target)) d.removeAttribute('open');
+      });
+    });
+    document.addEventListener('keydown', (e) => {
+      if (e.key !== 'Escape') return;
+      all().forEach((d) => {
+        d.removeAttribute('open');
+        d.querySelector('summary')?.focus();
+      });
+    });
+    document.addEventListener(
+      'toggle',
+      (e) => {
+        const d = e.target;
+        if (!d.matches?.('[data-phl-dropdown]') || !d.open) return;
+        all().forEach((o) => o !== d && !o.contains(d) && o.removeAttribute('open'));
+      },
+      true,
+    );
+  })();
+</script><main class="phl-main" id="phl-content" tabindex="-1"><div class="phl-progress" aria-hidden="true"><span></span></div><div class="phl-article-grid phl-has-toc"><article class="phl-article" data-pagefind-body><nav class="phl-breadcrumbs" aria-label="Breadcrumbs"><ol><li><a href="/en/">Home</a></li><li><a href="/en/posts/selfhosting/">Self-Hosting</a></li><li><span aria-current="page">How to Install Vaultwarden with Docker Compose</span></li></ol></nav><header class="phl-article-header"><p class="phl-eyebrow">Vaultwarden</p><h1 data-pagefind-meta="title">How to Install Vaultwarden with Docker Compose</h1><p class="phl-meta"><span class="phl-meta-authors"><a href="/en/authors/stilicho2011/">Stilicho2011</a></span><time datetime="2025-10-29T00:00:00.000Z">October 29, 2025</time><span>Updated <time datetime="2026-12-19T00:00:00.000Z">December 19, 2026</time></span><span>12 min read</span><span class="phl-views">138 views</span></p></header><div class="phl-article-tools"><p class="phl-translations">Also available in: <a href="/posts/vaultwarden/" hreflang="ru-RU">RU</a></p><button type="button" class="phl-zen-toggle" data-phl-zen data-on="Reading mode" data-off="Exit reading mode" aria-pressed="false">Reading mode</button></div><div class="phl-embed phl-yt phl-article-video" data-yt-id="-xjblTAtmmo"><a class="phl-yt-link" href="https://www.youtube.com/watch?v=-xjblTAtmmo" target="_blank" rel="noopener" aria-label="How to Install Vaultwarden with Docker Compose"><img src="https://i.ytimg.com/vi/-xjblTAtmmo/hqdefault.jpg" alt="How to Install Vaultwarden with Docker Compose" width="480" height="360" loading="eager" decoding="async"><span class="phl-yt-play" aria-hidden="true"></span></a></div><details class="phl-series"><summary>Part 5 of 26 in the series <a href="/en/series/self-hosting/">Self-Hosting</a></summary><ol><li><a href="/en/posts/fedora-server-42-in-proxmox/">Pros and Cons of Fedora Server 42</a></li><li><a href="/en/posts/linkwarden/">Linkwarden Overview - A Modern Self-Hosted Bookmark Manager</a></li><li><a href="/en/posts/postgres-p-1/">PostgreSQL and pgAdmin in Docker - Beginner Setup Guide</a></li><li><a href="/en/posts/mealie/">Mealie Recipe Manager - Self-Hosted Meal Planning on Docker</a></li><li><span aria-current="page">How to Install Vaultwarden with Docker Compose</span></li><li><a href="/en/posts/diun-docker-update-notifications/">Diun - Get Notified When Your Docker Images Have Updates</a></li><li><a href="/en/posts/update-linux-server/">How to Upgrade Linux Server Distributions</a></li><li><a href="/en/posts/homelabbing/">How to Start a Homelab - Hardware, Hypervisor, and Your First Service</a></li><li><a href="/en/posts/best-apps-2025/">The Best Self-Hosted Apps of 2025 - A Personal Roundup</a></li><li><a href="/en/posts/linkwarden-vs-karakeep/">Best Bookmark Manager - Linkwarden or Karakeep</a></li><li><a href="/en/posts/booklore/">BookLore - A Self-Hosted Library and Reader for Your Book Collection</a></li><li><a href="/en/posts/grimmory/">Grimmory - A Self-Hosted Library and Reader for Your Book Collection</a></li><li><a href="/en/posts/pangolin/">Pangolin Tunnel Setup - Expose Homelab Services Without Ports</a></li><li><a href="/en/posts/netbird/">Self-Hosted NetBird - Docker Compose, Home VPN and Reverse Proxy</a></li><li><a href="/en/posts/postiz-youtube-vk-rutube/">Postiz - Trying to Automate YouTube, VK, and RuTube, and Why Only One Out of Three Actually Works</a></li><li><a href="/en/posts/postgres-p-2/">Connecting Applications to a Shared PostgreSQL and Learning Basic Maintenance - Part 2</a></li><li><a href="/en/posts/dozzle/">Dozzle - A Convenient Real-Time Log Viewer for Docker Containers</a></li><li><a href="/en/posts/docker-default-address-pools/">Docker Hit Its Network Limit - How I Diagnosed and Fixed It with default-address-pools</a></li><li><a href="/en/posts/gotify-push-notifications/">Gotify - Your Own Push Notification Server for the Hypervisor and Beyond</a></li><li><a href="/en/posts/forgejo-komodo-gitops/">Forgejo + Komodo - Turning Docker Compose into GitOps</a></li><li><a href="/en/posts/forgejo-komodo-gitops-tutorial/">GitOps for Homelab - Deploying Forgejo and Komodo From Scratch</a></li><li><a href="/en/posts/gitlab-vs-gitea-vs-forgejo/">GitLab, Gitea, and Forgejo. A Comparison for Grown-Ups - What Actually Fits Your Homelab</a></li><li><a href="/en/posts/renovate-forgejo-komodo/">Auto-Updating Docker Containers - Renovate + Forgejo + Komodo</a></li><li><a href="/en/posts/matrix-synapse-docker/">Matrix Synapse - Setting Up Your Own Server for Decentralized Chat</a></li><li><a href="/en/posts/karakeep/">Karakeep - setting up a bookmark manager with AI tagging via Ollama</a></li><li><a href="/en/posts/postgresql-18-lxc-debian-migration/">Migrating from PostgreSQL 16 to 18 in a Debian 13 LXC with Automatic Cloudflare TLS</a></li></ol></details><details class="phl-toc" data-phl-toc><summary class="phl-toc-title">Contents</summary><nav aria-label="Contents"><ul><li class="depth-2"><a href="#vaultwarden-or-bitwarden" data-phl-toc-link="vaultwarden-or-bitwarden">Vaultwarden or Bitwarden</a></li><li class="depth-2"><a href="#run-vaultwarden-locally-with-docker-compose" data-phl-toc-link="run-vaultwarden-locally-with-docker-compose">Run Vaultwarden locally with Docker Compose</a></li><li class="depth-2"><a href="#create-your-first-account" data-phl-toc-link="create-your-first-account">Create your first account</a></li><li class="depth-3"><a href="#close-registration" data-phl-toc-link="close-registration">Close registration</a></li><li class="depth-2"><a href="#https-with-traefik" data-phl-toc-link="https-with-traefik">HTTPS with Traefik</a></li><li class="depth-3"><a href="#set-up-admin_token" data-phl-toc-link="set-up-admin_token">Set up ADMIN_TOKEN</a></li><li class="depth-3"><a href="#two-step-login" data-phl-toc-link="two-step-login">Two-step login</a></li><li class="depth-2"><a href="#connect-the-bitwarden-apps-and-browser-extension" data-phl-toc-link="connect-the-bitwarden-apps-and-browser-extension">Connect the Bitwarden apps and browser extension</a></li><li class="depth-2"><a href="#move-passwords-from-bitwarden-cloud" data-phl-toc-link="move-passwords-from-bitwarden-cloud">Move passwords from Bitwarden Cloud</a></li><li class="depth-2"><a href="#the-admin-panel" data-phl-toc-link="the-admin-panel">The admin panel</a></li><li class="depth-3"><a href="#share-a-login-with-your-family" data-phl-toc-link="share-a-login-with-your-family">Share a login with your family</a></li><li class="depth-2"><a href="#email-sso-and-push-notifications" data-phl-toc-link="email-sso-and-push-notifications">Email, SSO and push notifications</a></li><li class="depth-3"><a href="#smtp" data-phl-toc-link="smtp">SMTP</a></li><li class="depth-3"><a href="#setting-up-authentik-sso" data-phl-toc-link="setting-up-authentik-sso">Setting up Authentik SSO</a></li><li class="depth-3"><a href="#push-notifications" data-phl-toc-link="push-notifications">Push notifications</a></li><li class="depth-2"><a href="#backups" data-phl-toc-link="backups">Backups</a></li><li class="depth-3"><a href="#test-a-restore" data-phl-toc-link="test-a-restore">Test a restore</a></li><li class="depth-2"><a href="#updating-vaultwarden" data-phl-toc-link="updating-vaultwarden">Updating Vaultwarden</a></li><li class="depth-3"><a href="#older-compose-files" data-phl-toc-link="older-compose-files">Older Compose files</a></li><li class="depth-2"><a href="#troubleshooting" data-phl-toc-link="troubleshooting">Troubleshooting</a></li><li class="depth-2"><a href="#security-checklist" data-phl-toc-link="security-checklist">Security checklist</a></li><li class="depth-2"><a href="#what-id-start-with" data-phl-toc-link="what-id-start-with">What I&#39;d start with</a></li></ul></nav></details><div class="phl-prose"><!--phl-feed-start--><p>You can keep the Bitwarden app on your phone and the extension in your browser. What you won't find on your new server is a single one of your saved passwords. Even if you sign up with exactly the same email address.</p>
+<p><a href="https://github.com/dani-garcia/vaultwarden">Vaultwarden</a> is an independent implementation of the Bitwarden server API written in Rust. I run it with Traefik and Authentik. To try it out, all you need is Docker with the Compose plugin.</p>
+<p>Already running it? Jump to <a href="#setting-up-authentik-sso">Authentik</a>, <a href="#backups">backups</a> or <a href="#updating-vaultwarden">updates</a>.</p>
+<h2 id="vaultwarden-or-bitwarden">Vaultwarden or Bitwarden</h2>
+<p>Bitwarden also ships an official single-container server called <a href="https://bitwarden.com/help/install-and-deploy-lite/">Bitwarden Lite</a>. Here's who looks after each setup.</p>
+<table>
+<thead>
+<tr>
+<th>Option</th>
+<th>Data location</th>
+<th>What you maintain</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Bitwarden Cloud</td>
+<td>Bitwarden's infrastructure</td>
+<td>Your devices and account</td>
+</tr>
+<tr>
+<td>Bitwarden Lite</td>
+<td>Your server</td>
+<td>Bitwarden's server software, database, HTTPS and backups</td>
+</tr>
+<tr>
+<td>Vaultwarden</td>
+<td>Your server</td>
+<td>The community server, database, HTTPS and backups</td>
+</tr>
+</tbody>
+</table>
+<p>With SQLite I can keep the database and attachments under one directory. That directory and two configuration files are what I'll back up later.</p>
+<h2 id="run-vaultwarden-locally-with-docker-compose">Run Vaultwarden locally with Docker Compose</h2>
+<p>These examples use <a href="https://github.com/dani-garcia/vaultwarden/releases/tag/1.37.5">Vaultwarden 1.37.5</a>. Never point two running containers at the same data directory.</p>
+<p>Use Docker Engine 28 or later on Linux. Earlier versions could <a href="https://docs.docker.com/engine/network/port-publishing/">expose localhost ports to other hosts on the same network segment</a>. Create the project directory.</p>
+<div class="expressive-code"><link rel="stylesheet" href="/_astro/ec.otfqh.css"><script type="module" src="/_astro/ec.0vx5m.js"></script><figure class="frame is-terminal"><figcaption class="header"><span class="title"></span><span class="sr-only">Terminal window</span></figcaption><pre data-language="bash"><code><div class="ec-line"><div class="code"><span style="--0:#6F42C1;--1:#B392F0">mkdir</span><span style="--0:#24292E;--1:#E1E4E8"> </span><span style="--0:#005CC5;--1:#79B8FF">-p</span><span style="--0:#24292E;--1:#E1E4E8"> </span><span style="--0:#032F62;--1:#9ECBFF">~/vaultwarden</span></div></div><div class="ec-line"><div class="code"><span style="--0:#005CC5;--1:#79B8FF">cd</span><span style="--0:#24292E;--1:#E1E4E8"> </span><span style="--0:#032F62;--1:#9ECBFF">~/vaultwarden</span></div></div><div class="ec-line"><div class="code"><span style="--0:#005CC5;--1:#79B8FF">umask</span><span style="--0:#24292E;--1:#E1E4E8"> </span><span style="--0:#005CC5;--1:#79B8FF">077</span></div></div><div class="ec-line"><div class="code"><span style="--0:#6F42C1;--1:#B392F0">touch</span><span style="--0:#24292E;--1:#E1E4E8"> </span><span style="--0:#032F62;--1:#9ECBFF">docker-compose.yml</span><span style="--0:#24292E;--1:#E1E4E8"> </span><span style="--0:#032F62;--1:#9ECBFF">.env</span></div></div></code></pre><div class="copy"><div aria-live="polite"></div><button title="Copy to clipboard" data-copied="Copied!" data-code="mkdir -p ~/vaultwardencd ~/vaultwardenumask 077touch docker-compose.yml .env"><div></div></button></div></figure></div>
+<p>Put one line in <code>.env</code>.</p>
+<div class="expressive-code"><figure class="frame has-title"><figcaption class="header"><span class="title">dotenv</span></figcaption><pre data-language="dotenv"><code><div class="ec-line"><div class="code"><span style="--0:#AE4B07;--1:#FFAB70">VAULTWARDEN_SIGNUPS_ALLOWED</span><span style="--0:#BF3441;--1:#F97583">=</span><span style="--0:#24292E;--1:#E1E4E8">true</span></div></div></code></pre><div class="copy"><div aria-live="polite"></div><button title="Copy to clipboard" data-copied="Copied!" data-code="VAULTWARDEN_SIGNUPS_ALLOWED=true"><div></div></button></div></figure></div>
+<p>Save the following as <code>docker-compose.yml</code>.</p>
+<div class="expressive-code"><figure class="frame has-title"><figcaption class="header"><span class="title">yaml</span></figcaption><pre data-language="yaml"><code><div class="ec-line"><div class="code"><span style="--0:#1E7734;--1:#85E89D">services</span><span style="--0:#24292E;--1:#E1E4E8">:</span></div></div><div class="ec-line"><div class="code"><span class="indent">  </span><span style="--0:#1E7734;--1:#85E89D">vaultwarden</span><span style="--0:#24292E;--1:#E1E4E8">:</span></div></div><div class="ec-line"><div class="code"><span class="indent">    </span><span style="--0:#1E7734;--1:#85E89D">image</span><span style="--0:#24292E;--1:#E1E4E8">: </span><span style="--0:#032F62;--1:#9ECBFF">vaultwarden/server:1.37.5</span></div></div><div class="ec-line"><div class="code"><span class="indent">    </span><span style="--0:#1E7734;--1:#85E89D">restart</span><span style="--0:#24292E;--1:#E1E4E8">: </span><span style="--0:#032F62;--1:#9ECBFF">unless-stopped</span></div></div><div class="ec-line"><div class="code"><span class="indent">    </span><span style="--0:#1E7734;--1:#85E89D">ports</span><span style="--0:#24292E;--1:#E1E4E8">:</span></div></div><div class="ec-line"><div class="code"><span class="indent"><span style="--0:#24292E;--1:#E1E4E8">      </span></span><span style="--0:#24292E;--1:#E1E4E8">- </span><span style="--0:#032F62;--1:#9ECBFF">"127.0.0.1:8080:80"</span></div></div><div class="ec-line"><div class="code"><span class="indent">    </span><span style="--0:#1E7734;--1:#85E89D">volumes</span><span style="--0:#24292E;--1:#E1E4E8">:</span></div></div><div class="ec-line"><div class="code"><span class="indent"><span style="--0:#24292E;--1:#E1E4E8">      </span></span><span style="--0:#24292E;--1:#E1E4E8">- </span><span style="--0:#032F62;--1:#9ECBFF">./data:/data</span></div></div><div class="ec-line"><div class="code"><span class="indent">    </span><span style="--0:#1E7734;--1:#85E89D">environment</span><span style="--0:#24292E;--1:#E1E4E8">:</span></div></div><div class="ec-line"><div class="code"><span class="indent"><span style="--0:#24292E;--1:#E1E4E8">      </span></span><span style="--0:#24292E;--1:#E1E4E8">- </span><span style="--0:#032F62;--1:#9ECBFF">DOMAIN=http://localhost:8080</span></div></div><div class="ec-line"><div class="code"><span class="indent"><span style="--0:#24292E;--1:#E1E4E8">      </span></span><span style="--0:#24292E;--1:#E1E4E8">- </span><span style="--0:#032F62;--1:#9ECBFF">SIGNUPS_ALLOWED=${VAULTWARDEN_SIGNUPS_ALLOWED}</span></div></div></code></pre><div class="copy"><div aria-live="polite"></div><button title="Copy to clipboard" data-copied="Copied!" data-code="services:  vaultwarden:    image: vaultwarden/server:1.37.5    restart: unless-stopped    ports:      - &#x22;127.0.0.1:8080:80&#x22;    volumes:      - ./data:/data    environment:      - DOMAIN=http://localhost:8080      - SIGNUPS_ALLOWED=${VAULTWARDEN_SIGNUPS_ALLOWED}"><div></div></button></div></figure></div>
+<p>Run these commands from <code>~/vaultwarden</code>.</p>
+<div class="expressive-code"><figure class="frame is-terminal"><figcaption class="header"><span class="title"></span><span class="sr-only">Terminal window</span></figcaption><pre data-language="bash"><code><div class="ec-line"><div class="code"><span style="--0:#6F42C1;--1:#B392F0">docker</span><span style="--0:#24292E;--1:#E1E4E8"> </span><span style="--0:#032F62;--1:#9ECBFF">compose</span><span style="--0:#24292E;--1:#E1E4E8"> </span><span style="--0:#032F62;--1:#9ECBFF">up</span><span style="--0:#24292E;--1:#E1E4E8"> </span><span style="--0:#005CC5;--1:#79B8FF">-d</span></div></div><div class="ec-line"><div class="code"><span style="--0:#6F42C1;--1:#B392F0">docker</span><span style="--0:#24292E;--1:#E1E4E8"> </span><span style="--0:#032F62;--1:#9ECBFF">compose</span><span style="--0:#24292E;--1:#E1E4E8"> </span><span style="--0:#032F62;--1:#9ECBFF">ps</span></div></div><div class="ec-line"><div class="code"><span style="--0:#6F42C1;--1:#B392F0">docker</span><span style="--0:#24292E;--1:#E1E4E8"> </span><span style="--0:#032F62;--1:#9ECBFF">compose</span><span style="--0:#24292E;--1:#E1E4E8"> </span><span style="--0:#032F62;--1:#9ECBFF">logs</span><span style="--0:#24292E;--1:#E1E4E8"> </span><span style="--0:#005CC5;--1:#79B8FF">--tail=50</span><span style="--0:#24292E;--1:#E1E4E8"> </span><span style="--0:#032F62;--1:#9ECBFF">vaultwarden</span></div></div></code></pre><div class="copy"><div aria-live="polite"></div><button title="Copy to clipboard" data-copied="Copied!" data-code="docker compose up -ddocker compose psdocker compose logs --tail=50 vaultwarden"><div></div></button></div></figure></div>
+<p>Look for <code>127.0.0.1:8080->80/tcp</code> in the output of <code>docker compose ps</code>. Open <code>http://localhost:8080</code> on that machine.</p>
+<p>No browser on the server? Run this on your laptop with your SSH username and server address.</p>
+<div class="expressive-code"><figure class="frame is-terminal"><figcaption class="header"><span class="title"></span><span class="sr-only">Terminal window</span></figcaption><pre data-language="bash"><code><div class="ec-line"><div class="code"><span style="--0:#6F42C1;--1:#B392F0">ssh</span><span style="--0:#24292E;--1:#E1E4E8"> </span><span style="--0:#005CC5;--1:#79B8FF">-N</span><span style="--0:#24292E;--1:#E1E4E8"> </span><span style="--0:#005CC5;--1:#79B8FF">-L</span><span style="--0:#24292E;--1:#E1E4E8"> </span><span style="--0:#032F62;--1:#9ECBFF">127.0.0.1:8080:127.0.0.1:8080</span><span style="--0:#24292E;--1:#E1E4E8"> </span><span style="--0:#032F62;--1:#9ECBFF">user@server</span></div></div></code></pre><div class="copy"><div aria-live="polite"></div><button title="Copy to clipboard" data-copied="Copied!" data-code="ssh -N -L 127.0.0.1:8080:127.0.0.1:8080 user@server"><div></div></button></div></figure></div>
+<p>Leave the terminal open and browse to <code>http://localhost:8080</code> on your laptop. Press <code>Ctrl+C</code> in the terminal when you're done with the tunnel.</p>
+<p>Why bother with SSH on a home network? The web vault needs the Web Crypto API. Browsers <a href="https://developer.mozilla.org/en-US/docs/Web/Security/Secure_Contexts">treat localhost as secure</a>, but plain HTTP on another machine's LAN address doesn't qualify. We'll use HTTPS for the phone and other computers.</p>
+<h2 id="create-your-first-account">Create your first account</h2>
+<p>Click <strong>Create Account</strong> and enter your email address and name.</p>
+<p><img alt="Account registration" loading="lazy" decoding="async" width="1650" height="690" src="/_astro/Vaultwarden_vaultwarden_cr.BooJSlvF_R5rkW.webp"></p>
+<p>Pick a long master password you don't use anywhere else. Keep an emergency copy somewhere safe. SSH access won't decrypt the vault if you forget it.</p>
+<p><img alt="Choosing a master password" loading="lazy" decoding="async" width="843" height="719" src="/_astro/Vaultwarden_vaultwarden_ma.CV2_jgGR_Z2bc4DR.webp"></p>
+<p>Your first account gets a personal vault. The server admin page at <code>/admin</code> has a separate password.</p>
+<p><img alt="Personal vault after sign-in" loading="lazy" decoding="async" width="2000" height="899" src="/_astro/Vaultwarden_vaultwarden_va.DKUTtobG_Z15J3p9.webp"></p>
+<h3 id="close-registration">Close registration</h3>
+<p>Change the line in <code>.env</code>.</p>
+<div class="expressive-code"><figure class="frame has-title"><figcaption class="header"><span class="title">dotenv</span></figcaption><pre data-language="dotenv"><code><div class="ec-line"><div class="code"><span style="--0:#AE4B07;--1:#FFAB70">VAULTWARDEN_SIGNUPS_ALLOWED</span><span style="--0:#BF3441;--1:#F97583">=</span><span style="--0:#24292E;--1:#E1E4E8">false</span></div></div></code></pre><div class="copy"><div aria-live="polite"></div><button title="Copy to clipboard" data-copied="Copied!" data-code="VAULTWARDEN_SIGNUPS_ALLOWED=false"><div></div></button></div></figure></div>
+<p>Run <code>docker compose up -d</code>. A plain <code>restart</code> keeps the old environment. Try signing up with another address in a private window. Make sure the server refuses before connecting the proxy.</p>
+<h2 id="https-with-traefik">HTTPS with Traefik</h2>
+<p>Replace <code>vault.stilicho.ru</code> in <code>DOMAIN</code> and both <code>Host</code> rules. Point DNS at your proxy. If you need different addresses at home and away, see <a href="https://prohomelab.com/en/posts/split-dns/">Split DNS</a>. With a VPN like <a href="https://prohomelab.com/en/posts/netbird/">NetBird</a> you can keep the vault off the public internet.</p>
+<p>This assumes <a href="https://prohomelab.com/en/posts/traefik-in-docker/">Traefik in Docker</a> is already on the <code>proxy</code> network with <code>web</code> and <code>websecure</code> entry points and a certificate resolver called <code>cloudflare</code>. Substitute your own names. For <a href="https://prohomelab.com/en/posts/traefik-in-lxc-part-1/">Traefik in LXC</a>, Docker labels alone won't set up this route.</p>
+<p>Replace <code>docker-compose.yml</code> in the same project directory. Keep <code>./data:/data</code>. Move the file to a new directory and you may spend the evening looking for your account in a brand new SQLite database.</p>
+<div class="expressive-code"><figure class="frame has-title"><figcaption class="header"><span class="title">yaml</span></figcaption><pre data-language="yaml"><code><div class="ec-line"><div class="code"><span style="--0:#1E7734;--1:#85E89D">services</span><span style="--0:#24292E;--1:#E1E4E8">:</span></div></div><div class="ec-line"><div class="code"><span class="indent">  </span><span style="--0:#1E7734;--1:#85E89D">vaultwarden</span><span style="--0:#24292E;--1:#E1E4E8">:</span></div></div><div class="ec-line"><div class="code"><span class="indent">    </span><span style="--0:#1E7734;--1:#85E89D">container_name</span><span style="--0:#24292E;--1:#E1E4E8">: </span><span style="--0:#032F62;--1:#9ECBFF">vaultwarden</span></div></div><div class="ec-line"><div class="code"><span class="indent">    </span><span style="--0:#1E7734;--1:#85E89D">image</span><span style="--0:#24292E;--1:#E1E4E8">: </span><span style="--0:#032F62;--1:#9ECBFF">vaultwarden/server:1.37.5</span></div></div><div class="ec-line"><div class="code"><span class="indent">    </span><span style="--0:#1E7734;--1:#85E89D">restart</span><span style="--0:#24292E;--1:#E1E4E8">: </span><span style="--0:#032F62;--1:#9ECBFF">unless-stopped</span></div></div><div class="ec-line"><div class="code"><span class="indent">    </span><span style="--0:#1E7734;--1:#85E89D">volumes</span><span style="--0:#24292E;--1:#E1E4E8">:</span></div></div><div class="ec-line"><div class="code"><span class="indent"><span style="--0:#24292E;--1:#E1E4E8">      </span></span><span style="--0:#24292E;--1:#E1E4E8">- </span><span style="--0:#032F62;--1:#9ECBFF">./data:/data</span></div></div><div class="ec-line"><div class="code"><span class="indent">    </span><span style="--0:#1E7734;--1:#85E89D">environment</span><span style="--0:#24292E;--1:#E1E4E8">:</span></div></div><div class="ec-line"><div class="code"><span class="indent"><span style="--0:#24292E;--1:#E1E4E8">      </span></span><span style="--0:#24292E;--1:#E1E4E8">- </span><span style="--0:#032F62;--1:#9ECBFF">DOMAIN=https://vault.stilicho.ru</span></div></div><div class="ec-line"><div class="code"><span class="indent"><span style="--0:#24292E;--1:#E1E4E8">      </span></span><span style="--0:#24292E;--1:#E1E4E8">- </span><span style="--0:#032F62;--1:#9ECBFF">ADMIN_TOKEN=${VAULTWARDEN_ADMIN_TOKEN}</span></div></div><div class="ec-line"><div class="code"><span class="indent"><span style="--0:#24292E;--1:#E1E4E8">      </span></span><span style="--0:#24292E;--1:#E1E4E8">- </span><span style="--0:#032F62;--1:#9ECBFF">SIGNUPS_ALLOWED=${VAULTWARDEN_SIGNUPS_ALLOWED}</span></div></div><div class="ec-line"><div class="code"><span class="indent"><span style="--0:#24292E;--1:#E1E4E8">      </span></span><span style="--0:#24292E;--1:#E1E4E8">- </span><span style="--0:#032F62;--1:#9ECBFF">TZ=Europe/Moscow</span></div></div><div class="ec-line"><div class="code"><span class="indent">    </span><span style="--0:#1E7734;--1:#85E89D">networks</span><span style="--0:#24292E;--1:#E1E4E8">:</span></div></div><div class="ec-line"><div class="code"><span class="indent"><span style="--0:#24292E;--1:#E1E4E8">      </span></span><span style="--0:#24292E;--1:#E1E4E8">- </span><span style="--0:#032F62;--1:#9ECBFF">proxy</span></div></div><div class="ec-line"><div class="code"><span class="indent">    </span><span style="--0:#1E7734;--1:#85E89D">labels</span><span style="--0:#24292E;--1:#E1E4E8">:</span></div></div><div class="ec-line"><div class="code"><span class="indent"><span style="--0:#24292E;--1:#E1E4E8">      </span></span><span style="--0:#24292E;--1:#E1E4E8">- </span><span style="--0:#032F62;--1:#9ECBFF">"traefik.enable=true"</span></div></div><div class="ec-line"><div class="code"><span class="indent"><span style="--0:#24292E;--1:#E1E4E8">      </span></span><span style="--0:#24292E;--1:#E1E4E8">- </span><span style="--0:#032F62;--1:#9ECBFF">"traefik.http.routers.vaultwarden.entrypoints=web"</span></div></div><div class="ec-line"><div class="code"><span class="indent"><span style="--0:#24292E;--1:#E1E4E8">      </span></span><span style="--0:#24292E;--1:#E1E4E8">- </span><span style="--0:#032F62;--1:#9ECBFF">"traefik.http.routers.vaultwarden.rule=Host(`vault.stilicho.ru`)"</span></div></div><div class="ec-line"><div class="code"><span class="indent"><span style="--0:#24292E;--1:#E1E4E8">      </span></span><span style="--0:#24292E;--1:#E1E4E8">- </span><span style="--0:#032F62;--1:#9ECBFF">"traefik.http.middlewares.vaultwarden-https-redirect.redirectscheme.scheme=https"</span></div></div><div class="ec-line"><div class="code"><span class="indent"><span style="--0:#24292E;--1:#E1E4E8">      </span></span><span style="--0:#24292E;--1:#E1E4E8">- </span><span style="--0:#032F62;--1:#9ECBFF">"traefik.http.routers.vaultwarden.middlewares=vaultwarden-https-redirect"</span></div></div><div class="ec-line"><div class="code"><span class="indent"><span style="--0:#24292E;--1:#E1E4E8">      </span></span><span style="--0:#24292E;--1:#E1E4E8">- </span><span style="--0:#032F62;--1:#9ECBFF">"traefik.http.routers.vaultwarden-secure.entrypoints=websecure"</span></div></div><div class="ec-line"><div class="code"><span class="indent"><span style="--0:#24292E;--1:#E1E4E8">      </span></span><span style="--0:#24292E;--1:#E1E4E8">- </span><span style="--0:#032F62;--1:#9ECBFF">"traefik.http.routers.vaultwarden-secure.rule=Host(`vault.stilicho.ru`)"</span></div></div><div class="ec-line"><div class="code"><span class="indent"><span style="--0:#24292E;--1:#E1E4E8">      </span></span><span style="--0:#24292E;--1:#E1E4E8">- </span><span style="--0:#032F62;--1:#9ECBFF">"traefik.http.routers.vaultwarden-secure.tls=true"</span></div></div><div class="ec-line"><div class="code"><span class="indent"><span style="--0:#24292E;--1:#E1E4E8">      </span></span><span style="--0:#24292E;--1:#E1E4E8">- </span><span style="--0:#032F62;--1:#9ECBFF">"traefik.http.routers.vaultwarden-secure.tls.certresolver=cloudflare"</span></div></div><div class="ec-line"><div class="code"><span class="indent"><span style="--0:#24292E;--1:#E1E4E8">      </span></span><span style="--0:#24292E;--1:#E1E4E8">- </span><span style="--0:#032F62;--1:#9ECBFF">"traefik.http.routers.vaultwarden-secure.service=vaultwarden"</span></div></div><div class="ec-line"><div class="code"><span class="indent"><span style="--0:#24292E;--1:#E1E4E8">      </span></span><span style="--0:#24292E;--1:#E1E4E8">- </span><span style="--0:#032F62;--1:#9ECBFF">"traefik.http.services.vaultwarden.loadbalancer.server.port=80"</span></div></div><div class="ec-line"><div class="code"><span class="indent"><span style="--0:#24292E;--1:#E1E4E8">      </span></span><span style="--0:#24292E;--1:#E1E4E8">- </span><span style="--0:#032F62;--1:#9ECBFF">"traefik.docker.network=proxy"</span></div></div><div class="ec-line"><div class="code"><span class="indent">    </span><span style="--0:#1E7734;--1:#85E89D">security_opt</span><span style="--0:#24292E;--1:#E1E4E8">:</span></div></div><div class="ec-line"><div class="code"><span class="indent"><span style="--0:#24292E;--1:#E1E4E8">      </span></span><span style="--0:#24292E;--1:#E1E4E8">- </span><span style="--0:#032F62;--1:#9ECBFF">no-new-privileges:true</span></div></div><div class="ec-line"><div class="code">
+</div></div><div class="ec-line"><div class="code"><span style="--0:#1E7734;--1:#85E89D">networks</span><span style="--0:#24292E;--1:#E1E4E8">:</span></div></div><div class="ec-line"><div class="code"><span class="indent">  </span><span style="--0:#1E7734;--1:#85E89D">proxy</span><span style="--0:#24292E;--1:#E1E4E8">:</span></div></div><div class="ec-line"><div class="code"><span class="indent">    </span><span style="--0:#1E7734;--1:#85E89D">external</span><span style="--0:#24292E;--1:#E1E4E8">: </span><span style="--0:#005CC5;--1:#79B8FF">true</span></div></div></code></pre><div class="copy"><div aria-live="polite"></div><button title="Copy to clipboard" data-copied="Copied!" data-code="services:  vaultwarden:    container_name: vaultwarden    image: vaultwarden/server:1.37.5    restart: unless-stopped    volumes:      - ./data:/data    environment:      - DOMAIN=https://vault.stilicho.ru      - ADMIN_TOKEN=${VAULTWARDEN_ADMIN_TOKEN}      - SIGNUPS_ALLOWED=${VAULTWARDEN_SIGNUPS_ALLOWED}      - TZ=Europe/Moscow    networks:      - proxy    labels:      - &#x22;traefik.enable=true&#x22;      - &#x22;traefik.http.routers.vaultwarden.entrypoints=web&#x22;      - &#x22;traefik.http.routers.vaultwarden.rule=Host(&#x60;vault.stilicho.ru&#x60;)&#x22;      - &#x22;traefik.http.middlewares.vaultwarden-https-redirect.redirectscheme.scheme=https&#x22;      - &#x22;traefik.http.routers.vaultwarden.middlewares=vaultwarden-https-redirect&#x22;      - &#x22;traefik.http.routers.vaultwarden-secure.entrypoints=websecure&#x22;      - &#x22;traefik.http.routers.vaultwarden-secure.rule=Host(&#x60;vault.stilicho.ru&#x60;)&#x22;      - &#x22;traefik.http.routers.vaultwarden-secure.tls=true&#x22;      - &#x22;traefik.http.routers.vaultwarden-secure.tls.certresolver=cloudflare&#x22;      - &#x22;traefik.http.routers.vaultwarden-secure.service=vaultwarden&#x22;      - &#x22;traefik.http.services.vaultwarden.loadbalancer.server.port=80&#x22;      - &#x22;traefik.docker.network=proxy&#x22;    security_opt:      - no-new-privileges:truenetworks:  proxy:    external: true"><div></div></button></div></figure></div>
+<p><img alt="Vaultwarden on the Traefik network" loading="lazy" decoding="async" width="1920" height="1080" src="/_astro/vw26-compose-base.BU87EFA0_2cCkTA.webp"></p>
+<h3 id="set-up-admin_token">Set up ADMIN_TOKEN</h3>
+<p>Restrict <code>/admin</code> to your LAN or VPN at the proxy before starting this setup. The labels above don't enforce that restriction. See <a href="https://prohomelab.com/en/posts/traefik-middlewares-overview/">Traefik middlewares</a>. If you don't need the panel, remove the <code>ADMIN_TOKEN</code> line from Compose and skip password generation.</p>
+<p>Add <code>VAULTWARDEN_ADMIN_TOKEN=</code> to <code>.env</code> and run the following in the project directory.</p>
+<div class="expressive-code"><figure class="frame is-terminal"><figcaption class="header"><span class="title"></span><span class="sr-only">Terminal window</span></figcaption><pre data-language="bash"><code><div class="ec-line"><div class="code"><span style="--0:#6F42C1;--1:#B392F0">docker</span><span style="--0:#24292E;--1:#E1E4E8"> </span><span style="--0:#032F62;--1:#9ECBFF">compose</span><span style="--0:#24292E;--1:#E1E4E8"> </span><span style="--0:#032F62;--1:#9ECBFF">run</span><span style="--0:#24292E;--1:#E1E4E8"> </span><span style="--0:#005CC5;--1:#79B8FF">--rm</span><span style="--0:#24292E;--1:#E1E4E8"> </span><span style="--0:#005CC5;--1:#79B8FF">--no-deps</span><span style="--0:#24292E;--1:#E1E4E8"> </span><span style="--0:#032F62;--1:#9ECBFF">vaultwarden</span><span style="--0:#24292E;--1:#E1E4E8"> </span><span style="--0:#032F62;--1:#9ECBFF">/vaultwarden</span><span style="--0:#24292E;--1:#E1E4E8"> </span><span style="--0:#032F62;--1:#9ECBFF">hash</span><span style="--0:#24292E;--1:#E1E4E8"> </span><span style="--0:#005CC5;--1:#79B8FF">--preset</span><span style="--0:#24292E;--1:#E1E4E8"> </span><span style="--0:#032F62;--1:#9ECBFF">owasp</span></div></div></code></pre><div class="copy"><div aria-live="polite"></div><button title="Copy to clipboard" data-copied="Copied!" data-code="docker compose run --rm --no-deps vaultwarden /vaultwarden hash --preset owasp"><div></div></button></div></figure></div>
+<p>Enter a separate admin password twice. Copy the entire line beginning with <code>$argon2id$</code> into <code>.env</code>. Single quotes keep Compose from interpreting parts of the hash as variables. Replace the whole example hash, including the ellipsis.</p>
+<div class="expressive-code"><figure class="frame has-title"><figcaption class="header"><span class="title">dotenv</span></figcaption><pre data-language="dotenv"><code><div class="ec-line"><div class="code"><span style="--0:#AE4B07;--1:#FFAB70">VAULTWARDEN_ADMIN_TOKEN</span><span style="--0:#BF3441;--1:#F97583">=</span><span style="--0:#032F62;--1:#9ECBFF">'$argon2id$v=19$m=19456,t=2,p=1$...'</span></div></div><div class="ec-line"><div class="code"><span style="--0:#AE4B07;--1:#FFAB70">VAULTWARDEN_SIGNUPS_ALLOWED</span><span style="--0:#BF3441;--1:#F97583">=</span><span style="--0:#24292E;--1:#E1E4E8">false</span></div></div></code></pre><div class="copy"><div aria-live="polite"></div><button title="Copy to clipboard" data-copied="Copied!" data-code="VAULTWARDEN_ADMIN_TOKEN=&#x27;$argon2id$v=19$m=19456,t=2,p=1$...&#x27;VAULTWARDEN_SIGNUPS_ALLOWED=false"><div></div></button></div></figure></div>
+<p><img alt="Single-quoted admin hash" loading="lazy" decoding="async" width="1920" height="1080" src="/_astro/vw26-env-admin-token.BAHxITfc_Z122hqR.webp"></p>
+<div class="expressive-code"><figure class="frame is-terminal"><figcaption class="header"><span class="title"></span><span class="sr-only">Terminal window</span></figcaption><pre data-language="bash"><code><div class="ec-line"><div class="code"><span style="--0:#6F42C1;--1:#B392F0">chmod</span><span style="--0:#24292E;--1:#E1E4E8"> </span><span style="--0:#005CC5;--1:#79B8FF">600</span><span style="--0:#24292E;--1:#E1E4E8"> </span><span style="--0:#032F62;--1:#9ECBFF">.env</span></div></div><div class="ec-line"><div class="code"><span style="--0:#6F42C1;--1:#B392F0">docker</span><span style="--0:#24292E;--1:#E1E4E8"> </span><span style="--0:#032F62;--1:#9ECBFF">compose</span><span style="--0:#24292E;--1:#E1E4E8"> </span><span style="--0:#032F62;--1:#9ECBFF">config</span><span style="--0:#24292E;--1:#E1E4E8"> </span><span style="--0:#005CC5;--1:#79B8FF">-q</span></div></div><div class="ec-line"><div class="code"><span style="--0:#6F42C1;--1:#B392F0">docker</span><span style="--0:#24292E;--1:#E1E4E8"> </span><span style="--0:#032F62;--1:#9ECBFF">compose</span><span style="--0:#24292E;--1:#E1E4E8"> </span><span style="--0:#032F62;--1:#9ECBFF">up</span><span style="--0:#24292E;--1:#E1E4E8"> </span><span style="--0:#005CC5;--1:#79B8FF">-d</span></div></div><div class="ec-line"><div class="code"><span style="--0:#6F42C1;--1:#B392F0">docker</span><span style="--0:#24292E;--1:#E1E4E8"> </span><span style="--0:#032F62;--1:#9ECBFF">compose</span><span style="--0:#24292E;--1:#E1E4E8"> </span><span style="--0:#032F62;--1:#9ECBFF">logs</span><span style="--0:#24292E;--1:#E1E4E8"> </span><span style="--0:#005CC5;--1:#79B8FF">--tail=50</span><span style="--0:#24292E;--1:#E1E4E8"> </span><span style="--0:#032F62;--1:#9ECBFF">vaultwarden</span></div></div></code></pre><div class="copy"><div aria-live="polite"></div><button title="Copy to clipboard" data-copied="Copied!" data-code="chmod 600 .envdocker compose config -qdocker compose up -ddocker compose logs --tail=50 vaultwarden"><div></div></button></div></figure></div>
+<p><img alt="Startup logs" loading="lazy" decoding="async" width="663" height="348" src="/_astro/3_Vaultwarden_Screenshot_202.Cervh9kj_1gqccF.webp"></p>
+<p>Check for a plaintext token warning. Open the HTTPS address without <code>/admin</code> and sign in with the account you created locally. Resolve any certificate warnings before entering credentials. You can close the SSH tunnel now.</p>
+<h3 id="two-step-login">Two-step login</h3>
+<p>Under <strong>Settings → Security → Two-step login</strong>, set up an authenticator app or hardware key. I left this step until now because <a href="https://prohomelab.com/en/posts/totp-webauthn-passwordless/">WebAuthn</a> credentials are tied to the domain.</p>
+<p><img alt="Two-step login options" loading="lazy" decoding="async" width="1920" height="1080" src="/_astro/vw26-2fa.Wc-awntA_1gWsyJ.webp"></p>
+<p>Keep the recovery code outside Vaultwarden. Test sign-in in a private window while your original session is still open. Keep a separate authenticator for the vault itself.</p>
+<h2 id="connect-the-bitwarden-apps-and-browser-extension">Connect the Bitwarden apps and browser extension</h2>
+<p>Install the <a href="https://bitwarden.com/download/">official Bitwarden client</a>. On the login screen, open <strong>Logging in on</strong> in the extension or mobile app, or <strong>Accessing</strong> on desktop. Select <strong>Self-hosted</strong>.</p>
+<p>Enter your equivalent of <code>https://vault.stilicho.ru</code> in <strong>Server URL</strong>. Leave off <code>/admin</code> and <code>/api</code>. Save the URL before entering your email and master password. <a href="https://bitwarden.com/help/change-client-environment/">Bitwarden has screenshots for each client</a>.</p>
+<p>Create a test login in the extension, sync on your phone and edit the notes there. Check the change in your browser. If sync only works at home, switch off Wi-Fi and open the server URL on your phone. Connect the VPN first if that's how you reach your home network.</p>
+<p><img alt="Server and client versions" loading="lazy" decoding="async" width="1920" height="1080" src="/_astro/vw26-clients-version.BbbWJ3fE_sIYXO.webp"></p>
+<h2 id="move-passwords-from-bitwarden-cloud">Move passwords from Bitwarden Cloud</h2>
+<ol>
+<li>Open your cloud web vault and go to <strong>Settings → <a href="https://bitwarden.com/help/export-your-data/">Export</a></strong>. Select your personal vault.</li>
+<li>For this method, select plain <code>.json</code>. This file exposes your passwords. Save it on an encrypted disk outside any synced folders. An <strong>Account restricted</strong> encrypted export is tied to the original account.</li>
+<li>In a separate window, open Vaultwarden. Double-check the hostname. Open <a href="https://bitwarden.com/help/import-data/">Import data</a> and select your personal vault, <strong>Bitwarden (json)</strong> and the file you saved.</li>
+<li>Check several logins, notes and one-time codes. Plain JSON leaves out attachments. Move those separately and handle organization-owned items separately too.</li>
+</ol>
+<p>Importing twice can create duplicates. If the phone still shows an empty vault, check the selected server and sync first. Delete the export and empty the trash once you've checked the import. There's no need to delete the cloud account.</p>
+<h2 id="the-admin-panel">The admin panel</h2>
+<p>Open <code>https://vault.stilicho.ru/admin</code> on your domain and enter the password you typed into <code>/vaultwarden hash</code>. The hash won't work here.</p>
+<p><img alt="Admin sign-in" loading="lazy" decoding="async" width="1793" height="322" src="/_astro/1_Vaultwarden_Screenshot_202.Bbs0Wkqw_2p2JnG.webp"></p>
+<p>Check <strong>Domain</strong> and <strong>Allow new signups</strong> in <strong>General settings</strong>. If Compose sets them correctly, leave them alone.</p>
+<p><img alt="General settings" loading="lazy" decoding="async" width="1491" height="834" src="/_astro/Vaultwarden_Screenshot_202.j3faUJXW_ZDoUBA.webp"></p>
+<p>Changed <code>.env</code>, recreated the container and still getting new signups? Check <code>data/config.json</code>. Settings saved in the <a href="https://github.com/dani-garcia/vaultwarden/wiki/Enabling-admin-page">admin panel</a> override environment variables. Don't delete the entire file to fix one setting.</p>
+<p><img alt="Admin settings sections" loading="lazy" decoding="async" width="1920" height="1080" src="/_astro/vw26-admin-settings.BhhrhLVc_Z1uByeP.webp"></p>
+<p>Under <strong>Users</strong> you can invite someone without reopening registration. Set up SMTP first for email delivery.</p>
+<p><img alt="Registered users" loading="lazy" decoding="async" width="1529" height="575" src="/_astro/Vaultwarden_vaultwarden_us.B695HTX6_isylM.webp"></p>
+<h3 id="share-a-login-with-your-family">Share a login with your family</h3>
+<p>Putting the NAS password in a folder named Family won't share it with anyone. Folders are personal.</p>
+<p>In the web vault, create an organization, invite members and confirm them after they accept. Create a Home collection, grant access and add a test login. Moving a personal item into the organization transfers ownership to it.</p>
+<p><img alt="Organizations on the server" loading="lazy" decoding="async" width="1403" height="417" src="/_astro/Vaultwarden_vaultwarden_or.Bmftl5st_HeGAs.webp"></p>
+<table>
+<thead>
+<tr>
+<th>Section</th>
+<th>Contents</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>All Items</td>
+<td>Personal and shared items you can access</td>
+</tr>
+<tr>
+<td>Folders</td>
+<td>Personal folders</td>
+</tr>
+<tr>
+<td>Collections</td>
+<td>Shared items with access controls</td>
+</tr>
+<tr>
+<td>Trash</td>
+<td>Deleted items still available for recovery</td>
+</tr>
+<tr>
+<td>Password Generator</td>
+<td>Passwords and passphrases</td>
+</tr>
+</tbody>
+</table>
+<h2 id="email-sso-and-push-notifications">Email, SSO and push notifications</h2>
+<p>Add each feature separately. Append the indented lines to the existing <code>environment</code> list before <code>networks</code> and keep variables in the same <code>.env</code>. Keep <code>.env</code> out of Git. After each change run <code>docker compose config -q</code> and <code>docker compose up -d</code>. Don't post the output of <code>docker compose config</code> without <code>-q</code>. It contains your secrets.</p>
+<h3 id="smtp">SMTP</h3>
+<p>Use your provider's settings in <code>.env</code>. Here the username is the sender address and TLS starts immediately. For STARTTLS on port 587, change both the port and security mode to <code>starttls</code>.</p>
+<div class="expressive-code"><figure class="frame has-title"><figcaption class="header"><span class="title">dotenv</span></figcaption><pre data-language="dotenv"><code><div class="ec-line"><div class="code"><span style="--0:#AE4B07;--1:#FFAB70">VAULTWARDEN_EMAIL__HOST</span><span style="--0:#BF3441;--1:#F97583">=</span><span style="--0:#24292E;--1:#E1E4E8">smtp.stilicho.ru</span></div></div><div class="ec-line"><div class="code"><span style="--0:#AE4B07;--1:#FFAB70">VAULTWARDEN_EMAIL__PORT</span><span style="--0:#BF3441;--1:#F97583">=</span><span style="--0:#005CC5;--1:#79B8FF">465</span></div></div><div class="ec-line"><div class="code"><span style="--0:#AE4B07;--1:#FFAB70">VAULTWARDEN_EMAIL__USERNAME</span><span style="--0:#BF3441;--1:#F97583">=</span><span style="--0:#24292E;--1:#E1E4E8">vault@stilicho.ru</span></div></div><div class="ec-line"><div class="code"><span style="--0:#AE4B07;--1:#FFAB70">VAULTWARDEN_EMAIL__PASSWORD</span><span style="--0:#BF3441;--1:#F97583">=</span><span style="--0:#032F62;--1:#9ECBFF">'&#x3C;smtp-password>'</span></div></div><div class="ec-line"><div class="code"><span style="--0:#AE4B07;--1:#FFAB70">VAULTWARDEN_EMAIL__SECURITY</span><span style="--0:#BF3441;--1:#F97583">=</span><span style="--0:#24292E;--1:#E1E4E8">force_tls</span></div></div></code></pre><div class="copy"><div aria-live="polite"></div><button title="Copy to clipboard" data-copied="Copied!" data-code="VAULTWARDEN_EMAIL__HOST=smtp.stilicho.ruVAULTWARDEN_EMAIL__PORT=465VAULTWARDEN_EMAIL__USERNAME=vault@stilicho.ruVAULTWARDEN_EMAIL__PASSWORD=&#x27;<smtp-password>&#x27;VAULTWARDEN_EMAIL__SECURITY=force_tls"><div></div></button></div></figure></div>
+<p>Add the following to <code>environment</code> to enable invitations and require email verification at signup.</p>
+<div class="expressive-code"><figure class="frame has-title"><figcaption class="header"><span class="title">yaml</span></figcaption><pre data-language="yaml"><code><div class="ec-line"><div class="code"><span class="indent"><span style="--0:#24292E;--1:#E1E4E8">      </span></span><span style="--0:#24292E;--1:#E1E4E8">- </span><span style="--0:#032F62;--1:#9ECBFF">SMTP_HOST=${VAULTWARDEN_EMAIL__HOST}</span></div></div><div class="ec-line"><div class="code"><span class="indent"><span style="--0:#24292E;--1:#E1E4E8">      </span></span><span style="--0:#24292E;--1:#E1E4E8">- </span><span style="--0:#032F62;--1:#9ECBFF">SMTP_PORT=${VAULTWARDEN_EMAIL__PORT}</span></div></div><div class="ec-line"><div class="code"><span class="indent"><span style="--0:#24292E;--1:#E1E4E8">      </span></span><span style="--0:#24292E;--1:#E1E4E8">- </span><span style="--0:#032F62;--1:#9ECBFF">SMTP_FROM=${VAULTWARDEN_EMAIL__USERNAME}</span></div></div><div class="ec-line"><div class="code"><span class="indent"><span style="--0:#24292E;--1:#E1E4E8">      </span></span><span style="--0:#24292E;--1:#E1E4E8">- </span><span style="--0:#032F62;--1:#9ECBFF">SMTP_USERNAME=${VAULTWARDEN_EMAIL__USERNAME}</span></div></div><div class="ec-line"><div class="code"><span class="indent"><span style="--0:#24292E;--1:#E1E4E8">      </span></span><span style="--0:#24292E;--1:#E1E4E8">- </span><span style="--0:#032F62;--1:#9ECBFF">SMTP_PASSWORD=${VAULTWARDEN_EMAIL__PASSWORD}</span></div></div><div class="ec-line"><div class="code"><span class="indent"><span style="--0:#24292E;--1:#E1E4E8">      </span></span><span style="--0:#24292E;--1:#E1E4E8">- </span><span style="--0:#032F62;--1:#9ECBFF">SMTP_SECURITY=${VAULTWARDEN_EMAIL__SECURITY}</span></div></div><div class="ec-line"><div class="code"><span class="indent"><span style="--0:#24292E;--1:#E1E4E8">      </span></span><span style="--0:#24292E;--1:#E1E4E8">- </span><span style="--0:#032F62;--1:#9ECBFF">INVITATIONS_ALLOWED=true</span></div></div><div class="ec-line"><div class="code"><span class="indent"><span style="--0:#24292E;--1:#E1E4E8">      </span></span><span style="--0:#24292E;--1:#E1E4E8">- </span><span style="--0:#032F62;--1:#9ECBFF">SIGNUPS_VERIFY=true</span></div></div></code></pre><div class="copy"><div aria-live="polite"></div><button title="Copy to clipboard" data-copied="Copied!" data-code="      - SMTP_HOST=${VAULTWARDEN_EMAIL__HOST}      - SMTP_PORT=${VAULTWARDEN_EMAIL__PORT}      - SMTP_FROM=${VAULTWARDEN_EMAIL__USERNAME}      - SMTP_USERNAME=${VAULTWARDEN_EMAIL__USERNAME}      - SMTP_PASSWORD=${VAULTWARDEN_EMAIL__PASSWORD}      - SMTP_SECURITY=${VAULTWARDEN_EMAIL__SECURITY}      - INVITATIONS_ALLOWED=true      - SIGNUPS_VERIFY=true"><div></div></button></div></figure></div>
+<p>Send a test message under <strong>SMTP Email Settings</strong> before inviting anyone.</p>
+<h3 id="setting-up-authentik-sso">Setting up Authentik SSO</h3>
+<p>Start with <a href="https://prohomelab.com/en/posts/authentik-setup/">installing Authentik</a> if necessary. We'll use <a href="https://prohomelab.com/en/posts/authentik-overview-proxy-oidc/">OpenID Connect</a>. A second login page in front of the entire API can break mobile clients.</p>
+<h4 id="who-verifies-the-email-address">Who verifies the email address?</h4>
+<p>The <a href="https://integrations.goauthentik.io/security/vaultwarden/">integration guide</a> replaces the default <code>email</code> scope. Look closely at what this expression returns.</p>
+<p><img alt="Authentik email scope documentation" loading="lazy" decoding="async" width="1920" height="1080" src="/_astro/vw26-authentik-docs-scope.U2b-5X_Z_1D8lmS.webp"></p>
+<div class="expressive-code"><figure class="frame has-title"><figcaption class="header"><span class="title">python</span></figcaption><pre data-language="python"><code><div class="ec-line"><div class="code"><span style="--0:#BF3441;--1:#F97583">return</span><span style="--0:#24292E;--1:#E1E4E8"> {</span></div></div><div class="ec-line"><div class="code"><span class="indent">    </span><span style="--0:#032F62;--1:#9ECBFF">"email"</span><span style="--0:#24292E;--1:#E1E4E8">: request.user.email,</span></div></div><div class="ec-line"><div class="code"><span class="indent">    </span><span style="--0:#032F62;--1:#9ECBFF">"email_verified"</span><span style="--0:#24292E;--1:#E1E4E8">: </span><span style="--0:#005CC5;--1:#79B8FF">True</span><span style="--0:#24292E;--1:#E1E4E8">,</span></div></div><div class="ec-line"><div class="code"><span style="--0:#24292E;--1:#E1E4E8">}</span></div></div></code></pre><div class="copy"><div aria-live="polite"></div><button title="Copy to clipboard" data-copied="Copied!" data-code="return {    &#x22;email&#x22;: request.user.email,    &#x22;email_verified&#x22;: True,}"><div></div></button></div></figure></div>
+<p>That hardcoded <code>True</code> doesn't verify an address. With <code>SSO_SIGNUPS_MATCH_EMAIL=true</code>, a matching email can link a login to an existing account. <strong>Don't use this mapping if users can claim someone else's address.</strong> Check who can set or change email addresses, including during account recovery.</p>
+<p>For verified accounts, go to <strong>Customization → Property Mappings → Create → Scope Mapping</strong>. Name it <code>Vaultwarden Email Scope</code>, set <strong>Scope name</strong> to <code>email</code> and paste the code into <strong>Expression</strong>.</p>
+<p><img alt="Creating the scope mapping" loading="lazy" decoding="async" width="1920" height="1080" src="/_astro/vw26-authentik-scope-mapping._BvspeLt_npEiB.webp"></p>
+<h4 id="application-and-provider">Application and provider</h4>
+<p>Under <strong>Applications → Applications → Create With Provider</strong> create Vaultwarden with slug <code>vaultwarden</code>. Choose <strong>OAuth2/OpenID Provider</strong> and <strong>Confidential</strong>. Use your vault URL as the <strong>Launch URL</strong>.</p>
+<p>Set a <strong>Strict</strong> redirect URI of type <strong>Authorization</strong> pointing to <code>https://vault.stilicho.ru/identity/connect/oidc-signin</code> on your domain. Authentik versions before 2026.5 don't require a type selection.</p>
+<p><img alt="Redirect URI" loading="lazy" decoding="async" width="1920" height="1080" src="/_astro/vw26-authentik-redirect-uri.C2-6VgUU_Z2b8Rcz.webp"></p>
+<p>In <strong>Advanced protocol settings</strong>, increase <strong>Access Token Validity</strong> from five minutes to, for example, <code>minutes=10</code>.</p>
+<p><img alt="Access token lifetime" loading="lazy" decoding="async" width="1920" height="1080" src="/_astro/vw26-authentik-token-validity.COMJ5zhl_RDeWd.webp"></p>
+<p>In <strong>Selected Scopes</strong>, keep <code>openid</code> and <code>profile</code>, replace the stock email mapping with <code>Vaultwarden Email Scope</code> and add <code>offline_access</code> for refresh tokens.</p>
+<p><img alt="Selected scopes" loading="lazy" decoding="async" width="1920" height="1080" src="/_astro/vw26-authentik-scopes.BxDkpKfm_Z2pmKjh.webp"></p>
+<p>Restrict access to your group under <strong>Bindings</strong>. Copy the client ID and secret into <code>.env</code>.</p>
+<div class="expressive-code"><figure class="frame has-title"><figcaption class="header"><span class="title">dotenv</span></figcaption><pre data-language="dotenv"><code><div class="ec-line"><div class="code"><span style="--0:#AE4B07;--1:#FFAB70">VAULTWARDEN_SSO_CLIENT_ID</span><span style="--0:#BF3441;--1:#F97583">=</span><span style="--0:#24292E;--1:#E1E4E8">&#x3C;client-id></span></div></div><div class="ec-line"><div class="code"><span style="--0:#AE4B07;--1:#FFAB70">VAULTWARDEN_SSO_CLIENT_SECRET</span><span style="--0:#BF3441;--1:#F97583">=</span><span style="--0:#032F62;--1:#9ECBFF">'&#x3C;client-secret>'</span></div></div></code></pre><div class="copy"><div aria-live="polite"></div><button title="Copy to clipboard" data-copied="Copied!" data-code="VAULTWARDEN_SSO_CLIENT_ID=<client-id>VAULTWARDEN_SSO_CLIENT_SECRET=&#x27;<client-secret>&#x27;"><div></div></button></div></figure></div>
+<p>Add the <a href="https://github.com/dani-garcia/vaultwarden/wiki/Enabling-SSO-support-using-OpenId-Connect">SSO settings</a> to <code>environment</code>.</p>
+<div class="expressive-code"><figure class="frame has-title"><figcaption class="header"><span class="title">yaml</span></figcaption><pre data-language="yaml"><code><div class="ec-line"><div class="code"><span class="indent"><span style="--0:#24292E;--1:#E1E4E8">      </span></span><span style="--0:#24292E;--1:#E1E4E8">- </span><span style="--0:#032F62;--1:#9ECBFF">SSO_ENABLED=true</span></div></div><div class="ec-line"><div class="code"><span class="indent"><span style="--0:#24292E;--1:#E1E4E8">      </span></span><span style="--0:#24292E;--1:#E1E4E8">- </span><span style="--0:#032F62;--1:#9ECBFF">SSO_AUTHORITY=https://authentik.stilicho.ru/application/o/vaultwarden/</span></div></div><div class="ec-line"><div class="code"><span class="indent"><span style="--0:#24292E;--1:#E1E4E8">      </span></span><span style="--0:#24292E;--1:#E1E4E8">- </span><span style="--0:#032F62;--1:#9ECBFF">SSO_CLIENT_ID=${VAULTWARDEN_SSO_CLIENT_ID}</span></div></div><div class="ec-line"><div class="code"><span class="indent"><span style="--0:#24292E;--1:#E1E4E8">      </span></span><span style="--0:#24292E;--1:#E1E4E8">- </span><span style="--0:#032F62;--1:#9ECBFF">SSO_CLIENT_SECRET=${VAULTWARDEN_SSO_CLIENT_SECRET}</span></div></div><div class="ec-line"><div class="code"><span class="indent"><span style="--0:#24292E;--1:#E1E4E8">      </span></span><span style="--0:#24292E;--1:#E1E4E8">- </span><span style="--0:#032F62;--1:#9ECBFF">SSO_SCOPES=email profile offline_access</span></div></div><div class="ec-line"><div class="code"><span class="indent"><span style="--0:#24292E;--1:#E1E4E8">      </span></span><span style="--0:#24292E;--1:#E1E4E8">- </span><span style="--0:#032F62;--1:#9ECBFF">SSO_SIGNUPS_MATCH_EMAIL=true</span></div></div><div class="ec-line"><div class="code"><span class="indent"><span style="--0:#24292E;--1:#E1E4E8">      </span></span><span style="--0:#24292E;--1:#E1E4E8">- </span><span style="--0:#032F62;--1:#9ECBFF">SSO_ALLOW_UNKNOWN_EMAIL_VERIFICATION=false</span></div></div><div class="ec-line"><div class="code"><span class="indent"><span style="--0:#24292E;--1:#E1E4E8">      </span></span><span style="--0:#24292E;--1:#E1E4E8">- </span><span style="--0:#032F62;--1:#9ECBFF">SSO_SIGNUPS_ALLOWED=false</span></div></div><div class="ec-line"><div class="code"><span class="indent"><span style="--0:#24292E;--1:#E1E4E8">      </span></span><span style="--0:#24292E;--1:#E1E4E8">- </span><span style="--0:#032F62;--1:#9ECBFF">SSO_ONLY=false</span></div></div></code></pre><div class="copy"><div aria-live="polite"></div><button title="Copy to clipboard" data-copied="Copied!" data-code="      - SSO_ENABLED=true      - SSO_AUTHORITY=https://authentik.stilicho.ru/application/o/vaultwarden/      - SSO_CLIENT_ID=${VAULTWARDEN_SSO_CLIENT_ID}      - SSO_CLIENT_SECRET=${VAULTWARDEN_SSO_CLIENT_SECRET}      - SSO_SCOPES=email profile offline_access      - SSO_SIGNUPS_MATCH_EMAIL=true      - SSO_ALLOW_UNKNOWN_EMAIL_VERIFICATION=false      - SSO_SIGNUPS_ALLOWED=false      - SSO_ONLY=false"><div></div></button></div></figure></div>
+<p><img alt="Issuer URL in SSO_AUTHORITY" loading="lazy" decoding="async" width="1920" height="1080" src="/_astro/vw26-compose-sso.C4yw1sdy_Z1lnvpO.webp"></p>
+<p>Match <code>SSO_AUTHORITY</code> to the issuer exactly, including the trailing slash. Quotes after the equals sign in <code>SSO_SCOPES</code> become part of the value. Vaultwarden requests <code>openid</code> automatically. Keep both <code>SIGNUPS_ALLOWED=false</code> and <code>SSO_SIGNUPS_ALLOWED=false</code> because each controls a separate registration path.</p>
+<h4 id="test-sign-in">Test sign-in</h4>
+<p>Enter an existing user's email in a private window and select <strong>Use single sign-on</strong>.</p>
+<p><img alt="Sign in with Authentik" loading="lazy" decoding="async" width="1920" height="1080" src="/_astro/vw26-sso-login.DY12A5g9_Gj7lj.webp"></p>
+<p>Back from Authentik and still getting a master password prompt? Authentik verified your identity. You still need to decrypt the vault.</p>
+<p>With <code>SSO_ONLY=false</code> you can sign in directly during an Authentik outage. Test that in a separate window and protect it with Vaultwarden's own two-step login.</p>
+<h3 id="push-notifications">Push notifications</h3>
+<p>If manual sync works but changes only show up when you open the app, try <a href="https://github.com/dani-garcia/vaultwarden/wiki/Enabling-Mobile-Client-push-notification">push notifications</a>. Bitwarden's infrastructure relays notifications. Your app still fetches the records from your server.</p>
+<p>Register at <a href="https://bitwarden.com/host">bitwarden.com/host</a> and choose a region. This example uses EU.</p>
+<p><img alt="Bitwarden installation credentials and region" loading="lazy" decoding="async" width="1920" height="1080" src="/_astro/vw26-bitwarden-host.DLzXZt-O_TkIgp.webp"></p>
+<p>Save the credentials in <code>.env</code>.</p>
+<div class="expressive-code"><figure class="frame has-title"><figcaption class="header"><span class="title">dotenv</span></figcaption><pre data-language="dotenv"><code><div class="ec-line"><div class="code"><span style="--0:#AE4B07;--1:#FFAB70">VAULTWARDEN_PUSH_INSTALLATION_ID</span><span style="--0:#BF3441;--1:#F97583">=</span><span style="--0:#24292E;--1:#E1E4E8">&#x3C;installation-id></span></div></div><div class="ec-line"><div class="code"><span style="--0:#AE4B07;--1:#FFAB70">VAULTWARDEN_PUSH_INSTALLATION_KEY</span><span style="--0:#BF3441;--1:#F97583">=</span><span style="--0:#032F62;--1:#9ECBFF">'&#x3C;installation-key>'</span></div></div></code></pre><div class="copy"><div aria-live="polite"></div><button title="Copy to clipboard" data-copied="Copied!" data-code="VAULTWARDEN_PUSH_INSTALLATION_ID=<installation-id>VAULTWARDEN_PUSH_INSTALLATION_KEY=&#x27;<installation-key>&#x27;"><div></div></button></div></figure></div>
+<p>Append this to <code>environment</code>.</p>
+<div class="expressive-code"><figure class="frame has-title"><figcaption class="header"><span class="title">yaml</span></figcaption><pre data-language="yaml"><code><div class="ec-line"><div class="code"><span class="indent"><span style="--0:#24292E;--1:#E1E4E8">      </span></span><span style="--0:#24292E;--1:#E1E4E8">- </span><span style="--0:#032F62;--1:#9ECBFF">PUSH_ENABLED=true</span></div></div><div class="ec-line"><div class="code"><span class="indent"><span style="--0:#24292E;--1:#E1E4E8">      </span></span><span style="--0:#24292E;--1:#E1E4E8">- </span><span style="--0:#032F62;--1:#9ECBFF">PUSH_INSTALLATION_ID=${VAULTWARDEN_PUSH_INSTALLATION_ID}</span></div></div><div class="ec-line"><div class="code"><span class="indent"><span style="--0:#24292E;--1:#E1E4E8">      </span></span><span style="--0:#24292E;--1:#E1E4E8">- </span><span style="--0:#032F62;--1:#9ECBFF">PUSH_INSTALLATION_KEY=${VAULTWARDEN_PUSH_INSTALLATION_KEY}</span></div></div><div class="ec-line"><div class="code"><span class="indent"><span style="--0:#24292E;--1:#E1E4E8">      </span></span><span style="--0:#24292E;--1:#E1E4E8">- </span><span style="--0:#032F62;--1:#9ECBFF">PUSH_RELAY_URI=https://api.bitwarden.eu</span></div></div><div class="ec-line"><div class="code"><span class="indent"><span style="--0:#24292E;--1:#E1E4E8">      </span></span><span style="--0:#24292E;--1:#E1E4E8">- </span><span style="--0:#032F62;--1:#9ECBFF">PUSH_IDENTITY_URI=https://identity.bitwarden.eu</span></div></div></code></pre><div class="copy"><div aria-live="polite"></div><button title="Copy to clipboard" data-copied="Copied!" data-code="      - PUSH_ENABLED=true      - PUSH_INSTALLATION_ID=${VAULTWARDEN_PUSH_INSTALLATION_ID}      - PUSH_INSTALLATION_KEY=${VAULTWARDEN_PUSH_INSTALLATION_KEY}      - PUSH_RELAY_URI=https://api.bitwarden.eu      - PUSH_IDENTITY_URI=https://identity.bitwarden.eu"><div></div></button></div></figure></div>
+<p><img alt="European push endpoints" loading="lazy" decoding="async" width="1920" height="1080" src="/_astro/vw26-compose-push.C9wLj9I2_Z2vgo1z.webp"></p>
+<p>For US credentials omit the two EU endpoint lines. Edit a login in the browser and check your phone without manually syncing. Background restrictions and the app build can affect delivery.</p>
+<h2 id="backups">Backups</h2>
+<p>Imagine the server is down. Can you still log in to the NAS? Where did you save the password for the encrypted backup?</p>
+<p>SQLite lives in <code>data/db.sqlite3</code>, attachments in <code>data/attachments</code> and Send files in <code>data/sends</code>. For a small home server I'd stop the container briefly and archive the whole directory along with <code>docker-compose.yml</code> and <code>.env</code>.</p>
+<p>Save this script outside the data directory. Check disk space and run it with Bash as a user with Docker and sudo access. The service will be down during compression.</p>
+<div class="expressive-code"><figure class="frame"><figcaption class="header"></figcaption><pre data-language="bash"><code><div class="ec-line"><div class="code"><span style="--0:#616972;--1:#99A0A6">#!/usr/bin/env bash</span></div></div><div class="ec-line"><div class="code"><span style="--0:#005CC5;--1:#79B8FF">set</span><span style="--0:#24292E;--1:#E1E4E8"> </span><span style="--0:#005CC5;--1:#79B8FF">-euo</span><span style="--0:#24292E;--1:#E1E4E8"> </span><span style="--0:#032F62;--1:#9ECBFF">pipefail</span></div></div><div class="ec-line"><div class="code"><span style="--0:#005CC5;--1:#79B8FF">umask</span><span style="--0:#24292E;--1:#E1E4E8"> </span><span style="--0:#005CC5;--1:#79B8FF">077</span></div></div><div class="ec-line"><div class="code"><span style="--0:#005CC5;--1:#79B8FF">cd</span><span style="--0:#24292E;--1:#E1E4E8"> </span><span style="--0:#032F62;--1:#9ECBFF">"</span><span style="--0:#24292E;--1:#E1E4E8">$HOME</span><span style="--0:#032F62;--1:#9ECBFF">/vaultwarden"</span></div></div><div class="ec-line"><div class="code"><span style="--0:#6F42C1;--1:#B392F0">mkdir</span><span style="--0:#24292E;--1:#E1E4E8"> </span><span style="--0:#005CC5;--1:#79B8FF">-p</span><span style="--0:#24292E;--1:#E1E4E8"> </span><span style="--0:#032F62;--1:#9ECBFF">"</span><span style="--0:#24292E;--1:#E1E4E8">$HOME</span><span style="--0:#032F62;--1:#9ECBFF">/backups/vaultwarden"</span></div></div><div class="ec-line"><div class="code"><span style="--0:#24292E;--1:#E1E4E8">backup</span><span style="--0:#BF3441;--1:#F97583">=</span><span style="--0:#24292E;--1:#E1E4E8">$(</span><span style="--0:#6F42C1;--1:#B392F0">mktemp</span><span style="--0:#24292E;--1:#E1E4E8"> </span><span style="--0:#032F62;--1:#9ECBFF">"</span><span style="--0:#24292E;--1:#E1E4E8">$HOME</span><span style="--0:#032F62;--1:#9ECBFF">/backups/vaultwarden/$(</span><span style="--0:#6F42C1;--1:#B392F0">date</span><span style="--0:#032F62;--1:#9ECBFF"> +%F-%H%M%S)-XXXXXX.tar.gz"</span><span style="--0:#24292E;--1:#E1E4E8">)</span></div></div><div class="ec-line"><div class="code"><span style="--0:#6F42C1;--1:#B392F0">sudo</span><span style="--0:#24292E;--1:#E1E4E8"> </span><span style="--0:#005CC5;--1:#79B8FF">-v</span></div></div><div class="ec-line"><div class="code"><span style="--0:#6F42C1;--1:#B392F0">docker</span><span style="--0:#24292E;--1:#E1E4E8"> </span><span style="--0:#032F62;--1:#9ECBFF">compose</span><span style="--0:#24292E;--1:#E1E4E8"> </span><span style="--0:#032F62;--1:#9ECBFF">stop</span><span style="--0:#24292E;--1:#E1E4E8"> </span><span style="--0:#032F62;--1:#9ECBFF">vaultwarden</span></div></div><div class="ec-line"><div class="code"><span style="--0:#005CC5;--1:#79B8FF">trap</span><span style="--0:#24292E;--1:#E1E4E8"> </span><span style="--0:#032F62;--1:#9ECBFF">'docker compose start vaultwarden >&#x26;2'</span><span style="--0:#24292E;--1:#E1E4E8"> </span><span style="--0:#032F62;--1:#9ECBFF">EXIT</span></div></div><div class="ec-line"><div class="code"><span style="--0:#6F42C1;--1:#B392F0">sudo</span><span style="--0:#24292E;--1:#E1E4E8"> </span><span style="--0:#032F62;--1:#9ECBFF">tar</span><span style="--0:#24292E;--1:#E1E4E8"> </span><span style="--0:#005CC5;--1:#79B8FF">-czf</span><span style="--0:#24292E;--1:#E1E4E8"> </span><span style="--0:#032F62;--1:#9ECBFF">-</span><span style="--0:#24292E;--1:#E1E4E8"> </span><span style="--0:#032F62;--1:#9ECBFF">data</span><span style="--0:#24292E;--1:#E1E4E8"> </span><span style="--0:#032F62;--1:#9ECBFF">docker-compose.yml</span><span style="--0:#24292E;--1:#E1E4E8"> </span><span style="--0:#032F62;--1:#9ECBFF">.env</span><span style="--0:#24292E;--1:#E1E4E8"> </span><span style="--0:#BF3441;--1:#F97583">></span><span style="--0:#24292E;--1:#E1E4E8"> </span><span style="--0:#032F62;--1:#9ECBFF">"</span><span style="--0:#24292E;--1:#E1E4E8">$backup</span><span style="--0:#032F62;--1:#9ECBFF">"</span></div></div><div class="ec-line"><div class="code"><span style="--0:#6F42C1;--1:#B392F0">docker</span><span style="--0:#24292E;--1:#E1E4E8"> </span><span style="--0:#032F62;--1:#9ECBFF">compose</span><span style="--0:#24292E;--1:#E1E4E8"> </span><span style="--0:#032F62;--1:#9ECBFF">start</span><span style="--0:#24292E;--1:#E1E4E8"> </span><span style="--0:#032F62;--1:#9ECBFF">vaultwarden</span></div></div><div class="ec-line"><div class="code"><span style="--0:#005CC5;--1:#79B8FF">trap</span><span style="--0:#24292E;--1:#E1E4E8"> </span><span style="--0:#032F62;--1:#9ECBFF">-</span><span style="--0:#24292E;--1:#E1E4E8"> </span><span style="--0:#032F62;--1:#9ECBFF">EXIT</span></div></div><div class="ec-line"><div class="code"><span style="--0:#6F42C1;--1:#B392F0">tar</span><span style="--0:#24292E;--1:#E1E4E8"> </span><span style="--0:#005CC5;--1:#79B8FF">-tzf</span><span style="--0:#24292E;--1:#E1E4E8"> </span><span style="--0:#032F62;--1:#9ECBFF">"</span><span style="--0:#24292E;--1:#E1E4E8">$backup</span><span style="--0:#032F62;--1:#9ECBFF">"</span><span style="--0:#24292E;--1:#E1E4E8"> </span><span style="--0:#BF3441;--1:#F97583">></span><span style="--0:#032F62;--1:#9ECBFF">/dev/null</span></div></div><div class="ec-line"><div class="code"><span style="--0:#005CC5;--1:#79B8FF">printf</span><span style="--0:#24292E;--1:#E1E4E8"> </span><span style="--0:#032F62;--1:#9ECBFF">'%s\n'</span><span style="--0:#24292E;--1:#E1E4E8"> </span><span style="--0:#032F62;--1:#9ECBFF">"</span><span style="--0:#24292E;--1:#E1E4E8">$backup</span><span style="--0:#032F62;--1:#9ECBFF">"</span></div></div></code></pre><div class="copy"><div aria-live="polite"></div><button title="Copy to clipboard" data-copied="Copied!" data-code="#!/usr/bin/env bashset -euo pipefailumask 077cd &#x22;$HOME/vaultwarden&#x22;mkdir -p &#x22;$HOME/backups/vaultwarden&#x22;backup=$(mktemp &#x22;$HOME/backups/vaultwarden/$(date +%F-%H%M%S)-XXXXXX.tar.gz&#x22;)sudo -vdocker compose stop vaultwardentrap &#x27;docker compose start vaultwarden >&#x26;2&#x27; EXITsudo tar -czf - data docker-compose.yml .env > &#x22;$backup&#x22;docker compose start vaultwardentrap - EXITtar -tzf &#x22;$backup&#x22; >/dev/nullprintf &#x27;%s\n&#x27; &#x22;$backup&#x22;"><div></div></button></div></figure></div>
+<p>The archive listing only checks readability. If archiving fails, the exit trap attempts to restart the container. Check <code>docker compose ps</code> and discard incomplete backups. The archive is <strong>unencrypted</strong> and <code>.env</code> contains secrets.</p>
+<p><img alt="Backup copies on the server, NAS and off site" loading="lazy" decoding="async" width="1920" height="1080" src="/_astro/vw26-backups._dMsP64Q_1HI0gQ.webp"></p>
+<p>Send an encrypted copy to another device with <a href="https://prohomelab.com/en/posts/duplicati/">Duplicati</a> or <a href="https://prohomelab.com/en/posts/zerobyte/">Zerobyte</a>. For live SQLite backups see the <a href="https://github.com/dani-garcia/vaultwarden/wiki/Backing-up-your-vault">upstream instructions</a>. With <a href="https://prohomelab.com/en/posts/postgres-p-2/">PostgreSQL</a> or MySQL you'll also need a database dump consistent with the files.</p>
+<h3 id="test-a-restore">Test a restore</h3>
+<ol>
+<li>Prepare a separate VM with Docker and the same image version. Isolate it from production and the internet so it can't send mail or push notifications.</li>
+<li>Extract your own archive in an empty directory with <code>sudo tar -xzf /path/to/backup.tar.gz</code>. Keep the original settings for reference. Use the local Compose example with <code>VAULTWARDEN_SIGNUPS_ALLOWED=false</code> for the test. Check the restored <code>data/config.json</code> for overrides.</li>
+<li>Run <code>docker compose up -d</code> and open <code>http://localhost:8080</code> inside the VM. This test assumes you enabled TOTP before taking the backup. Sign in with your master password and TOTP. A WebAuthn credential for the production domain won't work on localhost.</li>
+<li>Open several logins and download an attachment. If logins work but the file is missing, check the archive for <code>attachments</code>.</li>
+</ol>
+<h2 id="updating-vaultwarden">Updating Vaultwarden</h2>
+<p>Read the <a href="https://github.com/dani-garcia/vaultwarden/releases">release notes</a> and take a backup. Change the image tag in <code>docker-compose.yml</code> first. Leave it at <code>1.37.5</code> and <code>pull</code> will keep fetching that version.</p>
+<div class="expressive-code"><figure class="frame is-terminal"><figcaption class="header"><span class="title"></span><span class="sr-only">Terminal window</span></figcaption><pre data-language="bash"><code><div class="ec-line"><div class="code"><span style="--0:#6F42C1;--1:#B392F0">docker</span><span style="--0:#24292E;--1:#E1E4E8"> </span><span style="--0:#032F62;--1:#9ECBFF">compose</span><span style="--0:#24292E;--1:#E1E4E8"> </span><span style="--0:#032F62;--1:#9ECBFF">config</span><span style="--0:#24292E;--1:#E1E4E8"> </span><span style="--0:#005CC5;--1:#79B8FF">-q</span></div></div><div class="ec-line"><div class="code"><span style="--0:#6F42C1;--1:#B392F0">docker</span><span style="--0:#24292E;--1:#E1E4E8"> </span><span style="--0:#032F62;--1:#9ECBFF">compose</span><span style="--0:#24292E;--1:#E1E4E8"> </span><span style="--0:#032F62;--1:#9ECBFF">pull</span><span style="--0:#24292E;--1:#E1E4E8"> </span><span style="--0:#032F62;--1:#9ECBFF">vaultwarden</span></div></div><div class="ec-line"><div class="code"><span style="--0:#6F42C1;--1:#B392F0">docker</span><span style="--0:#24292E;--1:#E1E4E8"> </span><span style="--0:#032F62;--1:#9ECBFF">compose</span><span style="--0:#24292E;--1:#E1E4E8"> </span><span style="--0:#032F62;--1:#9ECBFF">up</span><span style="--0:#24292E;--1:#E1E4E8"> </span><span style="--0:#005CC5;--1:#79B8FF">-d</span><span style="--0:#24292E;--1:#E1E4E8"> </span><span style="--0:#032F62;--1:#9ECBFF">vaultwarden</span></div></div><div class="ec-line"><div class="code"><span style="--0:#6F42C1;--1:#B392F0">docker</span><span style="--0:#24292E;--1:#E1E4E8"> </span><span style="--0:#032F62;--1:#9ECBFF">compose</span><span style="--0:#24292E;--1:#E1E4E8"> </span><span style="--0:#032F62;--1:#9ECBFF">ps</span></div></div><div class="ec-line"><div class="code"><span style="--0:#6F42C1;--1:#B392F0">docker</span><span style="--0:#24292E;--1:#E1E4E8"> </span><span style="--0:#032F62;--1:#9ECBFF">compose</span><span style="--0:#24292E;--1:#E1E4E8"> </span><span style="--0:#032F62;--1:#9ECBFF">logs</span><span style="--0:#24292E;--1:#E1E4E8"> </span><span style="--0:#005CC5;--1:#79B8FF">--tail=50</span><span style="--0:#24292E;--1:#E1E4E8"> </span><span style="--0:#032F62;--1:#9ECBFF">vaultwarden</span></div></div></code></pre><div class="copy"><div aria-live="polite"></div><button title="Copy to clipboard" data-copied="Copied!" data-code="docker compose config -qdocker compose pull vaultwardendocker compose up -d vaultwardendocker compose psdocker compose logs --tail=50 vaultwarden"><div></div></button></div></figure></div>
+<p>Check browser sign-in, phone sync and an attachment. After a database migration you may need the full pre-upgrade backup and old image to roll back. <a href="https://prohomelab.com/en/posts/diun-docker-update-notifications/">Diun</a> or <a href="https://prohomelab.com/en/posts/portainer-to-komodo/">Komodo</a> can notify you of new images.</p>
+<h3 id="older-compose-files">Older Compose files</h3>
+<table>
+<thead>
+<tr>
+<th>Old setting</th>
+<th>What to do on 1.37.5</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>WEBSOCKET_ENABLED</code> and a route to port 3012</td>
+<td>Remove both. WebSocket uses the main container port 80</td>
+</tr>
+<tr>
+<td><code>ROCKET_ENV=prod</code></td>
+<td>Remove this obsolete variable</td>
+</tr>
+<tr>
+<td>Plaintext <code>ADMIN_TOKEN</code></td>
+<td>Generate a hash with <code>/vaultwarden hash --preset owasp</code></td>
+</tr>
+<tr>
+<td><code>image: vaultwarden/server:latest</code></td>
+<td>Check the running version before pinning to avoid an accidental downgrade</td>
+</tr>
+</tbody>
+</table>
+<p>See the <a href="https://github.com/dani-garcia/vaultwarden/blob/1.37.5/.env.template">1.37.5 configuration template</a> for all settings.</p>
+<h2 id="troubleshooting">Troubleshooting</h2>
+<ul>
+<li><strong>Browser works but the app won't sign in.</strong> Compare the server URL with <code>DOMAIN</code> and check the certificate and network from the phone.</li>
+<li><strong>Empty vault after changing Compose.</strong> For the container named <code>vaultwarden</code>, run <code>docker inspect vaultwarden --format '{{json .Mounts}}'</code>. Compare the source for <code>/data</code> with your original directory before registering again.</li>
+<li><strong>Authentik rejects the redirect.</strong> Check the hostname and <code>/identity/connect/oidc-signin</code> path. If sessions end early, check token lifetime and <code>offline_access</code> on both sides.</li>
+<li><strong>Forgot the admin password.</strong> Generate a new hash, update <code>.env</code> and recreate the container. Check <code>config.json</code> for overrides. This leaves user master passwords unchanged.</li>
+</ul>
+<h2 id="security-checklist">Security checklist</h2>
+<p><img alt="Vaultwarden security checks" loading="lazy" decoding="async" width="1920" height="1080" src="/_astro/vw26-checklist.D0LjnzYB_ovBUI.webp"></p>
+<ul>
+<li>Both signup paths are closed.</li>
+<li>Untrusted networks can't reach <code>/admin</code>.</li>
+<li>Direct sign-in requires a second factor.</li>
+<li>The recovery code is accessible outside the vault.</li>
+<li>You can retrieve and decrypt a backup from another machine and open a restored attachment.</li>
+</ul>
+<h2 id="what-id-start-with">What I'd start with</h2>
+<p>For one person I'd use SQLite, HTTPS and two-step login. I'd add email before inviting family members. I wouldn't run Authentik just for Vaultwarden since I still need the master password.</p>
+<p>Before moving real logins over, I'd restore one test record with an attachment. That's when I want to find out I've been backing up the wrong directory.</p><!--phl-feed-end--></div><footer class="phl-article-footer"><p class="phl-article-terms"><a class="phl-term-cat" href="/en/categories/vaultwarden/">Vaultwarden</a><a href="/en/tags/vaultwarden/">#Vaultwarden</a><a href="/en/tags/docker/">#Docker</a><a href="/en/tags/self-hosting/">#Self-Hosting</a><a href="/en/tags/sso/">#SSO</a></p><p class="phl-license">License: CC BY 4.0</p><div class="phl-share"><span class="phl-share-label">Share</span><a href="https://t.me/share/url?url=https%3A%2F%2Fprohomelab.com%2Fen%2Fposts%2Fvaultwarden%2F&amp;text=How%20to%20Install%20Vaultwarden%20with%20Docker%20Compose" target="_blank" rel="noopener noreferrer" aria-label="Telegram" title="Telegram" style="--phl-brand-l:#1991cd;--phl-brand-d:#26a5e4" data-phl-brand><svg xmlns="http://www.w3.org/2000/svg" width="1em" height="1em" viewBox="0 0 24 24" class="phl-icon" aria-hidden="true" focusable="false"><path fill="currentColor" d="M11.944 0A12 12 0 0 0 0 12a12 12 0 0 0 12 12a12 12 0 0 0 12-12A12 12 0 0 0 12 0zm4.962 7.224c.1-.002.321.023.465.14a.5.5 0 0 1 .171.325c.016.093.036.306.02.472c-.18 1.898-.962 6.502-1.36 8.627c-.168.9-.499 1.201-.82 1.23c-.696.065-1.225-.46-1.9-.902c-1.056-.693-1.653-1.124-2.678-1.8c-1.185-.78-.417-1.21.258-1.91c.177-.184 3.247-2.977 3.307-3.23c.007-.032.014-.15-.056-.212s-.174-.041-.249-.024q-.159.037-5.061 3.345q-.72.495-1.302.48c-.428-.008-1.252-.241-1.865-.44c-.752-.245-1.349-.374-1.297-.789q.04-.324.893-.663q5.247-2.286 6.998-3.014c3.332-1.386 4.025-1.627 4.476-1.635"/></svg></a><a href="https://x.com/intent/post?url=https%3A%2F%2Fprohomelab.com%2Fen%2Fposts%2Fvaultwarden%2F&amp;text=How%20to%20Install%20Vaultwarden%20with%20Docker%20Compose" target="_blank" rel="noopener noreferrer" aria-label="X" title="X" style="--phl-brand-l:#000000" data-phl-brand><svg xmlns="http://www.w3.org/2000/svg" width="1em" height="1em" viewBox="0 0 24 24" class="phl-icon" aria-hidden="true" focusable="false"><path fill="currentColor" d="M14.234 10.162L22.977 0h-2.072l-7.591 8.824L7.251 0H.258l9.168 13.343L.258 24H2.33l8.016-9.318L16.749 24h6.993zm-2.837 3.299l-.929-1.329L3.076 1.56h3.182l5.965 8.532l.929 1.329l7.754 11.09h-3.182z"/></svg></a><a href="https://www.reddit.com/submit?url=https%3A%2F%2Fprohomelab.com%2Fen%2Fposts%2Fvaultwarden%2F&amp;title=How%20to%20Install%20Vaultwarden%20with%20Docker%20Compose" target="_blank" rel="noopener noreferrer" aria-label="Reddit" title="Reddit" style="--phl-brand-l:#ff4500;--phl-brand-d:#ff4500" data-phl-brand><svg xmlns="http://www.w3.org/2000/svg" width="1em" height="1em" viewBox="0 0 24 24" class="phl-icon" aria-hidden="true" focusable="false"><path fill="currentColor" d="M12 0C5.373 0 0 5.373 0 12c0 3.314 1.343 6.314 3.515 8.485l-2.286 2.286A.72.72 0 0 0 1.738 24H12c6.627 0 12-5.373 12-12S18.627 0 12 0m4.388 3.199a1.999 1.999 0 1 1-1.947 2.46v.002a2.37 2.37 0 0 0-2.032 2.341v.007c1.776.067 3.4.567 4.686 1.363a2.802 2.802 0 1 1 2.908 4.753c-.088 3.256-3.637 5.876-7.997 5.876c-4.361 0-7.905-2.617-7.998-5.87a2.8 2.8 0 0 1 1.189-5.34c.645 0 1.239.218 1.712.585c1.275-.79 2.881-1.291 4.64-1.365v-.01a3.23 3.23 0 0 1 2.88-3.207a2 2 0 0 1 1.959-1.595m-8.085 8.376c-.784 0-1.459.78-1.506 1.797s.64 1.429 1.426 1.429s1.371-.369 1.418-1.385s-.553-1.841-1.338-1.841m7.406 0c-.786 0-1.385.824-1.338 1.841s.634 1.385 1.418 1.385c.785 0 1.473-.413 1.426-1.429c-.046-1.017-.721-1.797-1.506-1.797m-3.703 4.013c-.974 0-1.907.048-2.77.135a.222.222 0 0 0-.183.305a3.2 3.2 0 0 0 2.953 1.964a3.2 3.2 0 0 0 2.953-1.964a.222.222 0 0 0-.184-.305a28 28 0 0 0-2.769-.135"/></svg></a><a href="https://www.linkedin.com/sharing/share-offsite/?url=https%3A%2F%2Fprohomelab.com%2Fen%2Fposts%2Fvaultwarden%2F" target="_blank" rel="noopener noreferrer" aria-label="LinkedIn" title="LinkedIn" style="--phl-brand-l:#0a66c2;--phl-brand-d:#0b73da" data-phl-brand><svg xmlns="http://www.w3.org/2000/svg" width="1em" height="1em" viewBox="0 0 24 24" class="phl-icon" aria-hidden="true" focusable="false"><path fill="currentColor" d="M20.447 20.452h-3.554v-5.569c0-1.328-.027-3.037-1.852-3.037c-1.853 0-2.136 1.445-2.136 2.939v5.667H9.351V9h3.414v1.561h.046c.477-.9 1.637-1.85 3.37-1.85c3.601 0 4.267 2.37 4.267 5.455v6.286zM5.337 7.433a2.06 2.06 0 0 1-2.063-2.065a2.064 2.064 0 1 1 2.063 2.065m1.782 13.019H3.555V9h3.564zM22.225 0H1.771C.792 0 0 .774 0 1.729v20.542C0 23.227.792 24 1.771 24h20.451C23.2 24 24 23.227 24 22.271V1.729C24 .774 23.2 0 22.222 0z"/></svg></a><a href="mailto:?subject=How%20to%20Install%20Vaultwarden%20with%20Docker%20Compose&amp;body=https%3A%2F%2Fprohomelab.com%2Fen%2Fposts%2Fvaultwarden%2F" rel="noopener noreferrer" aria-label="Email" title="Email"><svg xmlns="http://www.w3.org/2000/svg" width="1em" height="1em" viewBox="0 0 24 24" class="phl-icon" aria-hidden="true" focusable="false"><g fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2"><path d="m22 7l-8.991 5.727a2 2 0 0 1-2.009 0L2 7"/><rect width="20" height="16" x="2" y="4" rx="2"/></g></svg></a></div><section class="phl-author-box"><h2>Author</h2><div class="phl-author"><img class="phl-author-image" src="/avatar-stilicho2011.webp" alt="" width="64" height="64" loading="lazy"><div class="phl-author-body"><p class="phl-author-name"><a href="/en/authors/stilicho2011/">Stilicho2011</a></p><p class="phl-author-bio">Writing about homelab, self-hosting, automation and open-source solutions</p><p class="phl-author-links"><a href="mailto:pavel@prohomelab.com" rel="me noopener" aria-label="email" title="email"><svg xmlns="http://www.w3.org/2000/svg" width="1em" height="1em" viewBox="0 0 24 24" class="phl-icon" aria-hidden="true" focusable="false"><g fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2"><path d="m22 7l-8.991 5.727a2 2 0 0 1-2.009 0L2 7"/><rect width="20" height="16" x="2" y="4" rx="2"/></g></svg></a><a href="https://github.com/stilicho2011/ubuntu_rep" rel="me noopener" target="_blank" aria-label="github" title="github" style="--phl-brand-l:#181717" data-phl-brand><svg xmlns="http://www.w3.org/2000/svg" width="1em" height="1em" viewBox="0 0 24 24" class="phl-icon" aria-hidden="true" focusable="false"><path fill="currentColor" d="M12 .297c-6.63 0-12 5.373-12 12c0 5.303 3.438 9.8 8.205 11.385c.6.113.82-.258.82-.577c0-.285-.01-1.04-.015-2.04c-3.338.724-4.042-1.61-4.042-1.61C4.422 18.07 3.633 17.7 3.633 17.7c-1.087-.744.084-.729.084-.729c1.205.084 1.838 1.236 1.838 1.236c1.07 1.835 2.809 1.305 3.495.998c.108-.776.417-1.305.76-1.605c-2.665-.3-5.466-1.332-5.466-5.93c0-1.31.465-2.38 1.235-3.22c-.135-.303-.54-1.523.105-3.176c0 0 1.005-.322 3.3 1.23c.96-.267 1.98-.399 3-.405c1.02.006 2.04.138 3 .405c2.28-1.552 3.285-1.23 3.285-1.23c.645 1.653.24 2.873.12 3.176c.765.84 1.23 1.91 1.23 3.22c0 4.61-2.805 5.625-5.475 5.92c.42.36.81 1.096.81 2.22c0 1.606-.015 2.896-.015 3.286c0 .315.21.69.825.57C20.565 22.092 24 17.592 24 12.297c0-6.627-5.373-12-12-12"/></svg></a><a href="https://t.me/stilicho2011_videos" rel="me noopener" target="_blank" aria-label="telegram" title="telegram" style="--phl-brand-l:#1991cd;--phl-brand-d:#26a5e4" data-phl-brand><svg xmlns="http://www.w3.org/2000/svg" width="1em" height="1em" viewBox="0 0 24 24" class="phl-icon" aria-hidden="true" focusable="false"><path fill="currentColor" d="M11.944 0A12 12 0 0 0 0 12a12 12 0 0 0 12 12a12 12 0 0 0 12-12A12 12 0 0 0 12 0zm4.962 7.224c.1-.002.321.023.465.14a.5.5 0 0 1 .171.325c.016.093.036.306.02.472c-.18 1.898-.962 6.502-1.36 8.627c-.168.9-.499 1.201-.82 1.23c-.696.065-1.225-.46-1.9-.902c-1.056-.693-1.653-1.124-2.678-1.8c-1.185-.78-.417-1.21.258-1.91c.177-.184 3.247-2.977 3.307-3.23c.007-.032.014-.15-.056-.212s-.174-.041-.249-.024q-.159.037-5.061 3.345q-.72.495-1.302.48c-.428-.008-1.252-.241-1.865-.44c-.752-.245-1.349-.374-1.297-.789q.04-.324.893-.663q5.247-2.286 6.998-3.014c3.332-1.386 4.025-1.627 4.476-1.635"/></svg></a><a href="https://www.youtube.com/@prohomelab" rel="me noopener" target="_blank" aria-label="youtube" title="youtube" style="--phl-brand-l:#ff0000;--phl-brand-d:#ff0000" data-phl-brand><svg xmlns="http://www.w3.org/2000/svg" width="1em" height="1em" viewBox="0 0 24 24" class="phl-icon" aria-hidden="true" focusable="false"><path fill="currentColor" d="M23.498 6.186a3.02 3.02 0 0 0-2.122-2.136C19.505 3.545 12 3.545 12 3.545s-7.505 0-9.377.505A3.02 3.02 0 0 0 .502 6.186C0 8.07 0 12 0 12s0 3.93.502 5.814a3.02 3.02 0 0 0 2.122 2.136c1.871.505 9.376.505 9.376.505s7.505 0 9.377-.505a3.02 3.02 0 0 0 2.122-2.136C24 15.93 24 12 24 12s0-3.93-.502-5.814M9.545 15.568V8.432L15.818 12z"/></svg></a><a href="https://boosty.to/stilicho2011" rel="me noopener" target="_blank" aria-label="boosty" title="boosty" style="--phl-brand-l:#f05822;--phl-brand-d:#f15f2c" data-phl-brand><svg xmlns="http://www.w3.org/2000/svg" width="1em" height="1em" viewBox="0 0 24 24" class="phl-icon" aria-hidden="true" focusable="false"><path fill="currentColor" d="M2.661 14.337L6.801 0h6.362L11.88 4.444l-.038.077l-3.378 11.733h3.15q-1.982 4.934-3.086 7.733c-5.816-.063-7.442-4.228-6.02-9.155M8.554 24l7.67-11.035h-3.25l2.83-7.073c4.852.508 7.137 4.33 5.791 8.952C20.16 19.81 14.344 24 8.68 24h-.127z"/></svg></a></p></div></div></section></footer><nav class="phl-prevnext" aria-label="Previous / Next"><a class="phl-prevnext-prev" href="/en/posts/mealie/" rel="prev"><span class="phl-prevnext-label">Previous</span><span class="phl-prevnext-title">Mealie Recipe Manager - Self-Hosted Meal Planning on Docker</span></a><a class="phl-prevnext-next" href="/en/posts/diun-docker-update-notifications/" rel="next"><span class="phl-prevnext-label">Next</span><span class="phl-prevnext-title">Diun - Get Notified When Your Docker Images Have Updates</span></a></nav><section class="phl-related"><h2>Related articles</h2><div class="phl-cards"><article class="phl-card"><a class="phl-card-cover" href="/en/posts/authentik-overview-proxy-oidc/" tabindex="-1" aria-hidden="true"><img src="/_astro/featured.FM-hjN3Y_1z483g.webp" srcset="/_astro/featured.FM-hjN3Y_1Sq1QA.webp 320w, /_astro/featured.FM-hjN3Y_zkRyK.webp 640w" alt sizes="(min-width: 640px) 240px, 100vw" loading="lazy" decoding="async" width="1536" height="1024"></a><div class="phl-card-body"><p class="phl-card-meta"><span class="phl-card-cat">SSO</span><time datetime="2025-11-16T00:00:00.000Z">November 16, 2025</time><span class="phl-views">34 views</span></p><h3 class="phl-card-title"><a href="/en/posts/authentik-overview-proxy-oidc/">OIDC, OAuth2, and Proxy Provider in Authentik - How to Protect Any Application</a></h3><p class="phl-card-summary">A detailed explanation of how Authentik&#39;s Proxy Provider adds authentication and SSO to any application. A simple flow diagram, key concepts, and usage examples.</p></div></article><article class="phl-card"><a class="phl-card-cover" href="/en/posts/authentik-setup/" tabindex="-1" aria-hidden="true"><img src="/_astro/featured2.Cirzp2l__Z135jN5.webp" srcset="/_astro/featured2.Cirzp2l__1UOI1i.webp 320w, /_astro/featured2.Cirzp2l__2kap3G.webp 640w" alt sizes="(min-width: 640px) 240px, 100vw" loading="lazy" decoding="async" width="1344" height="768"></a><div class="phl-card-body"><p class="phl-card-meta"><span class="phl-card-cat">SSO</span><time datetime="2025-11-16T00:00:00.000Z">November 16, 2025</time><span class="phl-views">35 views</span></p><h3 class="phl-card-title"><a href="/en/posts/authentik-setup/">Authentik - Initial Setup After Installation</a></h3><p class="phl-card-summary">A first-run walkthrough for Authentik, the identity provider that hands every other self-hosted app one shared login instead of a dozen separate ones - first user, MFA, sessions, and API tokens.</p></div></article><article class="phl-card"><a class="phl-card-cover" href="/en/posts/authentik-password-recovery/" tabindex="-1" aria-hidden="true"><img src="/_astro/featured.D_BRxKk2_KykWc.webp" srcset="/_astro/featured.D_BRxKk2_HLRpn.webp 320w, /_astro/featured.D_BRxKk2_ZAigRs.webp 640w" alt sizes="(min-width: 640px) 240px, 100vw" loading="lazy" decoding="async" width="1536" height="1024"><span class="phl-card-play"></span></a><div class="phl-card-body"><p class="phl-card-meta"><span class="phl-card-cat">SSO</span><time datetime="2026-01-12T00:00:00.000Z">January 12, 2026</time><span class="phl-card-video">▶ video</span><span class="phl-views">49 views</span></p><h3 class="phl-card-title"><a href="/en/posts/authentik-password-recovery/">Setting Up Password Recovery in Authentik</a></h3><p class="phl-card-summary">A detailed guide to setting up password recovery in Authentik, covering flows, stages, and policies, along with recommendations for protecting against username enumeration attacks.</p></div></article></div></section></article></div><script type="module" src="/_astro/MermaidLoader.astro_astro_type_script_index_0_lang.DwG7eunv.js"></script><script type="module">document.querySelectorAll(`.phl-yt`).forEach(e=>{let t=e.querySelector(`.phl-yt-link`);t?.addEventListener(`click`,n=>{n.preventDefault();let r=e.dataset.ytId,i=e.dataset.ytParams?`&${e.dataset.ytParams}`:``,a=document.createElement(`iframe`);a.src=`https://www.youtube-nocookie.com/embed/${r}?autoplay=1${i}`,a.title=t.getAttribute(`aria-label`)??`YouTube video`,a.allow=`accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share`,a.allowFullscreen=!0,e.replaceChildren(a)})});var e=matchMedia(`(prefers-reduced-motion: reduce)`).matches;document.querySelectorAll(`.phl-carousel`).forEach(t=>{let n=t.querySelector(`.phl-carousel-track`),r=n?[...n.children]:[];if(!n||r.length<2)return;let i=t=>{let i=(t+r.length)%r.length;n.scrollTo({left:r[i].offsetLeft-n.offsetLeft,behavior:e?`auto`:`smooth`})},a=()=>Math.round(n.scrollLeft/n.clientWidth),o=document.createElement(`div`);o.className=`phl-carousel-nav`,o.innerHTML=`<button type="button" class="phl-carousel-prev" aria-label="Previous">‹</button><span class="phl-carousel-dots"></span><button type="button" class="phl-carousel-next" aria-label="Next">›</button>`;let s=o.querySelector(`.phl-carousel-dots`);r.forEach((e,t)=>{let n=document.createElement(`button`);n.type=`button`,n.setAttribute(`aria-label`,`${t+1} / ${r.length}`),n.addEventListener(`click`,()=>i(t)),s.appendChild(n)});let c=()=>[...s.children].forEach((e,t)=>e.toggleAttribute(`aria-current`,t===a()));n.addEventListener(`scroll`,()=>requestAnimationFrame(c),{passive:!0}),o.querySelector(`.phl-carousel-prev`).addEventListener(`click`,()=>i(a()-1)),o.querySelector(`.phl-carousel-next`).addEventListener(`click`,()=>i(a()+1)),t.appendChild(o),c();let l=Number(t.dataset.interval);if(l>0&&!e){let e=!1;t.addEventListener(`mouseenter`,()=>e=!0),t.addEventListener(`mouseleave`,()=>e=!1),t.addEventListener(`focusin`,()=>e=!0),setInterval(()=>!e&&i(a()+1),Math.max(l,1500))}});var t=e=>`phl-tabs:${e}`,n=[...document.querySelectorAll(`.phl-tabs`)],r=(e,i,a=!0)=>{let o=[...e.querySelectorAll(`:scope > .phl-tab`)];if(!o.some(e=>e.dataset.label===i))return;o.forEach(e=>e.hidden=e.dataset.label!==i),e.querySelectorAll(`:scope > .phl-tablist button`).forEach(e=>e.setAttribute(`aria-selected`,String(e.dataset.label===i)));let s=e.dataset.group;if(a&&s){try{localStorage.setItem(t(s),i)}catch{}n.filter(t=>t!==e&&t.dataset.group===s).forEach(e=>r(e,i,!1))}};n.forEach((e,n)=>{let i=[...e.querySelectorAll(`:scope > .phl-tab`)];if(!i.length)return;let a=document.createElement(`div`);a.className=`phl-tablist`,a.setAttribute(`role`,`tablist`),i.forEach((t,o)=>{let s=document.createElement(`button`);s.type=`button`,s.setAttribute(`role`,`tab`),s.id=`phl-tab-${n}-${o}`,s.dataset.label=t.dataset.label,s.innerHTML=t.querySelector(`.phl-tab-label`)?.innerHTML??t.dataset.label??``,t.setAttribute(`role`,`tabpanel`),t.setAttribute(`aria-labelledby`,s.id),s.addEventListener(`click`,()=>r(e,t.dataset.label)),s.addEventListener(`keydown`,e=>{let t=e.key===`ArrowRight`?1:e.key===`ArrowLeft`?-1:0;if(!t)return;let n=a.children[(o+t+i.length)%i.length];n.focus(),n.click()}),a.appendChild(s)}),e.prepend(a),e.classList.add(`phl-tabs-ready`);let o=null;try{o=e.dataset.group?localStorage.getItem(t(e.dataset.group)):null}catch{}r(e,o??e.dataset.default??i[0].dataset.label,!1)}),document.querySelectorAll(`.phl-accordion[data-mode="collapse"]`).forEach(e=>{let t=[...e.querySelectorAll(`:scope > .phl-accordion-item`)];t.forEach(e=>e.addEventListener(`toggle`,()=>e.open&&t.forEach(t=>t!==e&&(t.open=!1))))});var i=document.querySelectorAll(`.phl-prose img:not(.nozoom)`);if(i.length){let e=document.createElement(`dialog`);e.className=`phl-lightbox`,e.innerHTML=`<img alt=""><button type="button" class="phl-lightbox-close" aria-label="Close">×</button>`,document.body.appendChild(e);let t=e.querySelector(`img`);e.addEventListener(`click`,()=>e.close()),i.forEach(n=>{n.closest(`a, .phl-yt, .phl-repo`)||(n.classList.add(`phl-zoomable`),n.addEventListener(`click`,()=>{t.src=n.currentSrc||n.src,t.alt=n.alt,e.showModal()}))})}</script><script type="module" src="/_astro/ChartTypeitClient.astro_astro_type_script_index_0_lang.CjHU9QBU.js"></script><script>(function(){const smartToc = true;
+const tableHint = "The table scrolls sideways";
+const wideBlocks = true;
+const wideCode = false;
+
+  // TOC: collapsed on phones, open from 768 px (decision 0007).
+  // Follows width changes too (rotating a tablet, resizing the window).
+  const toc = document.querySelector('[data-phl-toc]');
+  const wide = matchMedia('(min-width: 768px)');
+  const syncToc = () => toc && toc.toggleAttribute('open', wide.matches);
+  syncToc();
+  wide.addEventListener('change', syncToc);
+
+  // Current section in the TOC.
+  if (toc && smartToc && 'IntersectionObserver' in window) {
+    const links = new Map([...toc.querySelectorAll('[data-phl-toc-link]')].map((a) => [a.dataset.phlTocLink, a]));
+    const heads = [...links.keys()].map((id) => document.getElementById(id)).filter(Boolean);
+    const visible = new Set();
+    const mark = () => {
+      const current = heads.find((h) => visible.has(h.id)) ?? [...heads].reverse().find((h) => h.getBoundingClientRect().top < 120);
+      links.forEach((a, id) => a.toggleAttribute('aria-current', current?.id === id));
+    };
+    const io = new IntersectionObserver(
+      (entries) => {
+        entries.forEach((e) => (e.isIntersecting ? visible.add(e.target.id) : visible.delete(e.target.id)));
+        mark();
+      },
+      { rootMargin: '0px 0px -70% 0px' },
+    );
+    heads.forEach((h) => io.observe(h));
+  }
+
+  // Wide blocks: tables and screenshots (and code, with wideCode) wider than the text column get data-phl-wide.
+  // Measured against the column width itself, not the window, so the result is the same on a
+  // phone and a desktop. The CSS lets them grow only on large screens (styles/layout.css).
+  if (wideBlocks) {
+    const root = document.documentElement;
+    const raw = getComputedStyle(root).getPropertyValue('--phl-content-width').trim();
+    const rem = parseFloat(getComputedStyle(root).fontSize) || 16;
+    const column = raw.endsWith('rem') ? parseFloat(raw) * rem : parseFloat(raw) || 736;
+    // With the info column (from 1680 px) a block next to it must not grow over it:
+    // such blocks get data-phl-wide="beside-info" and stay in the text column.
+    const info = document.querySelector('.phl-article-info');
+    const large = matchMedia('(min-width: 1680px)');
+    const wideEls = new Set();
+    const classify = () => {
+      const bottom = info && large.matches ? info.getBoundingClientRect().bottom + 24 : -Infinity;
+      // Top to bottom: a block that does not grow keeps the ones below in place, a growing one
+      // only pushes them further down, so one pass is stable.
+      [...wideEls].sort((x, y) => (x.compareDocumentPosition(y) & Node.DOCUMENT_POSITION_FOLLOWING ? -1 : 1)).forEach((el) => {
+        const value = el.getBoundingClientRect().top < bottom ? 'beside-info' : '';
+        if (el.getAttribute('data-phl-wide') !== value) el.setAttribute('data-phl-wide', value);
+      });
+    };
+    let queued = false;
+    const queue = () => {
+      if (queued) return;
+      queued = true;
+      // A timer, not requestAnimationFrame: that one never fires in hidden tabs and some previews.
+      setTimeout(() => { queued = false; classify(); }, 50);
+    };
+    const mark = (el) => {
+      if (!el || wideEls.has(el)) return;
+      el.setAttribute('data-phl-wide', 'beside-info');
+      wideEls.add(el);
+      queue();
+    };
+    if (info) {
+      // Image loads, an opened series list, a resized window all move blocks.
+      if ('ResizeObserver' in window) new ResizeObserver(queue).observe(document.querySelector('.phl-article') ?? document.body);
+      addEventListener('resize', queue);
+    }
+    if (wideCode) document.querySelectorAll('.phl-prose .expressive-code').forEach((ec) => {
+      const pre = ec.querySelector('pre');
+      if (pre && pre.scrollWidth > column + 1) mark(ec);
+    });
+    document.querySelectorAll('.phl-prose table').forEach((t) => {
+      if (t.scrollWidth > column + 1) mark(t);
+    });
+    // A screenshot: an image clearly larger than the column, alone in its paragraph or figure.
+    const block = (img) => {
+      const fig = img.closest('.phl-prose figure');
+      if (fig) return fig;
+      const p = img.closest('.phl-prose > p');
+      return p && p.querySelectorAll('img').length === 1 && !p.textContent.trim() ? p : null;
+    };
+    const check = (img) => {
+      const w = Number(img.getAttribute('width')) || img.naturalWidth;
+      if (w >= column * 1.25 && !img.closest('.phl-gallery, .phl-carousel, .phl-card, .phl-repo')) mark(block(img));
+    };
+    document.querySelectorAll('.phl-prose img').forEach((img) => {
+      if (img.getAttribute('width') || img.complete) check(img);
+      else img.addEventListener('load', () => check(img), { once: true });
+    });
+  }
+
+  // Wide tables: say that they scroll, and mark the side where columns are hidden.
+  document.querySelectorAll('.phl-prose table').forEach((table) => {
+    const hint = document.createElement('p');
+    hint.className = 'phl-table-hint';
+    hint.textContent = tableHint;
+    hint.hidden = true;
+    table.before(hint);
+    table.tabIndex = 0;
+    const update = () => {
+      const hidden = table.scrollWidth - table.clientWidth > 1;
+      const pos = Math.abs(table.scrollLeft);
+      const atStart = pos < 2;
+      const atEnd = pos >= table.scrollWidth - table.clientWidth - 2;
+      const sides = [];
+      if (hidden && !atStart) sides.push('start');
+      if (hidden && !atEnd) sides.push('end');
+      table.dataset.phlScroll = sides.join(' ');
+      hint.hidden = !hidden;
+    };
+    table.addEventListener('scroll', update, { passive: true });
+    addEventListener('resize', update);
+    update();
+  });
+
+  // Reading progress.
+  const bar = document.querySelector('.phl-progress span');
+  const article = document.querySelector('.phl-article');
+  if (bar && article) {
+    const update = () => {
+      const r = article.getBoundingClientRect();
+      const total = r.height - innerHeight;
+      const p = total > 0 ? Math.min(1, Math.max(0, -r.top / total)) : 1;
+      bar.style.transform = `scaleX(${p})`;
+    };
+    addEventListener('scroll', update, { passive: true });
+    addEventListener('resize', update);
+    update();
+  }
+
+  // Reading mode: hides everything but the text; remembered; Escape exits.
+  const zen = document.querySelector('[data-phl-zen]');
+  if (zen) {
+    const set = (on) => {
+      document.documentElement.classList.toggle('phl-zen', on);
+      zen.setAttribute('aria-pressed', String(on));
+      zen.textContent = on ? zen.dataset.off : zen.dataset.on;
+      try { localStorage.setItem('phl-zen', on ? '1' : ''); } catch (e) {}
+    };
+    let saved = false;
+    try { saved = localStorage.getItem('phl-zen') === '1'; } catch (e) {}
+    if (saved) set(true);
+    zen.addEventListener('click', () => set(!document.documentElement.classList.contains('phl-zen')));
+    addEventListener('keydown', (e) => e.key === 'Escape' && document.documentElement.classList.contains('phl-zen') && set(false));
+  }
+})();</script></main><footer class="phl-footer"><div class="phl-footer-inner"><nav class="phl-footer-nav" aria-label="Footer menu"><ul><li><a href="/en/tools/traefik-compose/">Docker Compose generator</a></li><li><a href="/en/tools/compose-quadlet/">Compose to Podman Quadlet</a></li><li><a href="/en/tools/proxmox-quorum/">Proxmox quorum</a></li><li><a href="/en/tools/opnsense-vlan-planner/">VLAN planner</a></li><li><a href="/en/tools/rackplan/">Rack planner</a></li><li><a href="/en/privacy/">Privacy policy</a></li></ul></nav><ul class="phl-social-links phl-footer-social" aria-label="Social links"><li><a href="https://www.youtube.com/@prohomelab" rel="me noopener noreferrer" target="_blank" aria-label="YouTube" title="YouTube" style="--phl-brand-l:#ff0000;--phl-brand-d:#ff0000" data-phl-brand><svg xmlns="http://www.w3.org/2000/svg" width="1em" height="1em" viewBox="0 0 24 24" class="phl-icon" aria-hidden="true" focusable="false"><path fill="currentColor" d="M23.498 6.186a3.02 3.02 0 0 0-2.122-2.136C19.505 3.545 12 3.545 12 3.545s-7.505 0-9.377.505A3.02 3.02 0 0 0 .502 6.186C0 8.07 0 12 0 12s0 3.93.502 5.814a3.02 3.02 0 0 0 2.122 2.136c1.871.505 9.376.505 9.376.505s7.505 0 9.377-.505a3.02 3.02 0 0 0 2.122-2.136C24 15.93 24 12 24 12s0-3.93-.502-5.814M9.545 15.568V8.432L15.818 12z"/></svg></a></li><li><a href="https://github.com/stilicho2011/ubuntu_rep" rel="me noopener noreferrer" target="_blank" aria-label="GitHub" title="GitHub" style="--phl-brand-l:#181717" data-phl-brand><svg xmlns="http://www.w3.org/2000/svg" width="1em" height="1em" viewBox="0 0 24 24" class="phl-icon" aria-hidden="true" focusable="false"><path fill="currentColor" d="M12 .297c-6.63 0-12 5.373-12 12c0 5.303 3.438 9.8 8.205 11.385c.6.113.82-.258.82-.577c0-.285-.01-1.04-.015-2.04c-3.338.724-4.042-1.61-4.042-1.61C4.422 18.07 3.633 17.7 3.633 17.7c-1.087-.744.084-.729.084-.729c1.205.084 1.838 1.236 1.838 1.236c1.07 1.835 2.809 1.305 3.495.998c.108-.776.417-1.305.76-1.605c-2.665-.3-5.466-1.332-5.466-5.93c0-1.31.465-2.38 1.235-3.22c-.135-.303-.54-1.523.105-3.176c0 0 1.005-.322 3.3 1.23c.96-.267 1.98-.399 3-.405c1.02.006 2.04.138 3 .405c2.28-1.552 3.285-1.23 3.285-1.23c.645 1.653.24 2.873.12 3.176c.765.84 1.23 1.91 1.23 3.22c0 4.61-2.805 5.625-5.475 5.92c.42.36.81 1.096.81 2.22c0 1.606-.015 2.896-.015 3.286c0 .315.21.69.825.57C20.565 22.092 24 17.592 24 12.297c0-6.627-5.373-12-12-12"/></svg></a></li><li><a href="https://t.me/stilicho2011_videos" rel="me noopener noreferrer" target="_blank" aria-label="Telegram" title="Telegram" style="--phl-brand-l:#1991cd;--phl-brand-d:#26a5e4" data-phl-brand><svg xmlns="http://www.w3.org/2000/svg" width="1em" height="1em" viewBox="0 0 24 24" class="phl-icon" aria-hidden="true" focusable="false"><path fill="currentColor" d="M11.944 0A12 12 0 0 0 0 12a12 12 0 0 0 12 12a12 12 0 0 0 12-12A12 12 0 0 0 12 0zm4.962 7.224c.1-.002.321.023.465.14a.5.5 0 0 1 .171.325c.016.093.036.306.02.472c-.18 1.898-.962 6.502-1.36 8.627c-.168.9-.499 1.201-.82 1.23c-.696.065-1.225-.46-1.9-.902c-1.056-.693-1.653-1.124-2.678-1.8c-1.185-.78-.417-1.21.258-1.91c.177-.184 3.247-2.977 3.307-3.23c.007-.032.014-.15-.056-.212s-.174-.041-.249-.024q-.159.037-5.061 3.345q-.72.495-1.302.48c-.428-.008-1.252-.241-1.865-.44c-.752-.245-1.349-.374-1.297-.789q.04-.324.893-.663q5.247-2.286 6.998-3.014c3.332-1.386 4.025-1.627 4.476-1.635"/></svg></a></li><li><a href="https://boosty.to/stilicho2011" rel="me noopener noreferrer" target="_blank" aria-label="Boosty" title="Boosty" style="--phl-brand-l:#f05822;--phl-brand-d:#f15f2c" data-phl-brand><svg xmlns="http://www.w3.org/2000/svg" width="1em" height="1em" viewBox="0 0 24 24" class="phl-icon" aria-hidden="true" focusable="false"><path fill="currentColor" d="M2.661 14.337L6.801 0h6.362L11.88 4.444l-.038.077l-3.378 11.733h3.15q-1.982 4.934-3.086 7.733c-5.816-.063-7.442-4.228-6.02-9.155M8.554 24l7.67-11.035h-3.25l2.83-7.073c4.852.508 7.137 4.33 5.791 8.952C20.16 19.81 14.344 24 8.68 24h-.127z"/></svg></a></li></ul><div class="phl-footer-meta"><p><span>© 2025-2026 Stilicho2011. All Rights Reserved.</span><span class="phl-footer-credit">Theme: <a href="https://prohomelab.com">ProHomeLab</a></span><button type="button" class="phl-consent-open" data-phl-consent-open hidden>Analytics settings</button></p><div class="phl-footer-tools"><a class="phl-to-top" href="#top"><svg xmlns="http://www.w3.org/2000/svg" width="1em" height="1em" viewBox="0 0 24 24" class="phl-icon" aria-hidden="true" focusable="false"><path fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="m5 12l7-7l7 7m-7 7V5"/></svg>Back to top</a></div></div></div></footer><div class="phl-consent" data-phl-consent data-mode="opt-in" role="region" aria-label="Analytics" hidden><p><span data-phl-consent-text>Allow anonymous visit statistics?</span> <a href="/en/privacy/" data-phl-consent-policy>Details</a></p><div class="phl-consent-actions"><button type="button" data-phl-consent-choice="granted">Accept</button><button type="button" data-phl-consent-choice="denied">Decline</button></div></div><script>(function(){const TEXTS = {"ru":{"lang":"ru-RU","label":"Аналитика","text":"Разрешить обезличенную статистику посещений?","policy":"Подробнее","href":"/privacy/","granted":"Разрешить","denied":"Отказаться","seen":"Понятно"},"en":{"lang":"en","label":"Analytics","text":"Allow anonymous visit statistics?","policy":"Details","href":"/en/privacy/","granted":"Accept","denied":"Decline","seen":"OK"}};
+const PAGE = "en";
+
+      (() => {
+        const box = document.querySelector('[data-phl-consent]');
+        if (!box) return;
+        const key = 'phl-consent';
+        let saved = null;
+        try { saved = localStorage.getItem(key); } catch (e) {}
+        const texts = TEXTS;
+        const reader = window.__phlReaderLocale && window.__phlReaderLocale();
+        const tx = reader && reader !== PAGE && texts[reader];
+        if (tx) {
+          box.lang = tx.lang;
+          box.setAttribute('aria-label', tx.label);
+          box.querySelector('[data-phl-consent-text]').textContent = tx.text;
+          const pol = box.querySelector('[data-phl-consent-policy]');
+          if (pol && tx.href) { pol.textContent = tx.policy; pol.href = tx.href; }
+          box.querySelectorAll('[data-phl-consent-choice]').forEach((b) => { b.textContent = tx[b.dataset.phlConsentChoice] || b.textContent; });
+        }
+        const show = () => { box.hidden = false; };
+        if (!saved) show();
+        box.addEventListener('click', (e) => {
+          const b = e.target.closest('[data-phl-consent-choice]');
+          if (!b) return;
+          const value = b.dataset.phlConsentChoice;
+          try { localStorage.setItem(key, value); } catch (e) {}
+          box.hidden = true;
+          if (value === 'granted' && window.__phlAnalytics) window.__phlAnalytics();
+          // Declining after accepting: counters already loaded on this page stop with the next page.
+        });
+        document.querySelectorAll('[data-phl-consent-open]').forEach((el) => {
+          el.hidden = false;
+          el.addEventListener('click', (e) => { e.preventDefault(); show(); box.querySelector('button')?.focus(); });
+        });
+      })();
+    })();</script></body></html>
