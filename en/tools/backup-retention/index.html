@@ -1,0 +1,338 @@
+<!DOCTYPE html><html lang="en" dir="ltr" data-scheme="prohomelab" data-theme="light" data-mode="system" data-default-mode="system" data-mode-switch="1" data-fluid="1" data-social-colors="hover" style="--phl-content-width: 48rem"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><script>(function(){const cur = "en";
+const alts = {"ru":"/tools/backup-retention/"};
+
+      try {
+        const p = localStorage.getItem('phl-lang');
+        if (p && p !== cur && alts[p]) location.replace(alts[p] + location.hash);
+      } catch (e) {}
+    })();</script><title>Backup Retention Simulator - PBS, Sanoid, Restic and Borg | ProHomeLab</title><meta name="description" content="Backup retention policy simulator for PBS, Sanoid (ZFS), Restic (Zerobyte) and BorgBackup: recovery point timeline, storage estimate and ready-made configs. Runs in your browser."><link rel="canonical" href="https://prohomelab.com/en/tools/backup-retention/"><link rel="alternate" hreflang="en" href="https://prohomelab.com/en/tools/backup-retention/"><link rel="alternate" hreflang="ru" href="https://prohomelab.com/tools/backup-retention/"><link rel="alternate" hreflang="x-default" href="https://prohomelab.com/en/tools/backup-retention/"><link rel="icon" href="/favicon.ico" sizes="any"><link rel="icon" href="/favicon-32x32.png" type="image/png" sizes="32x32"><link rel="icon" href="/favicon-16x16.png" type="image/png" sizes="16x16"><link rel="apple-touch-icon" href="/apple-touch-icon.png" sizes="180x180"><link rel="manifest" href="/site.webmanifest"><meta property="og:site_name" content="ProHomeLab"><meta property="og:title" content="Backup Retention Simulator - PBS, Sanoid, Restic and Borg"><meta property="og:description" content="Backup retention policy simulator for PBS, Sanoid (ZFS), Restic (Zerobyte) and BorgBackup: recovery point timeline, storage estimate and ready-made configs. Runs in your browser."><meta property="og:type" content="website"><meta property="og:url" content="https://prohomelab.com/en/tools/backup-retention/"><meta property="og:locale" content="en"><meta property="og:image" content="https://prohomelab.com/images/og-default.png"><meta name="twitter:card" content="summary_large_image"><meta name="yandex-verification" content="103870927"><link rel="alternate" type="application/rss+xml" title="ProHomeLab" href="https://prohomelab.com/en/index.xml"><script type="application/ld+json">{"@context":"https://schema.org","@type":"WebApplication","name":"Backup Retention Simulator","description":"Backup retention policy simulator for PBS, Sanoid (ZFS), Restic (Zerobyte) and BorgBackup: recovery point timeline, storage estimate and ready-made configs. Runs in your browser.","url":"https://prohomelab.com/en/tools/backup-retention/","inLanguage":"en","applicationCategory":"UtilitiesApplication","operatingSystem":"Any","browserRequirements":"Requires JavaScript","isAccessibleForFree":true,"offers":{"@type":"Offer","price":"0","priceCurrency":"USD"},"author":{"@type":"Person","name":"Stilicho2011","url":"https://prohomelab.com/en/"}}</script><script type="application/ld+json">{"@context":"https://schema.org","@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"Home","item":"https://prohomelab.com/en/"},{"@type":"ListItem","position":2,"name":"Tools","item":"https://prohomelab.com/en/tools/"},{"@type":"ListItem","position":3,"name":"Backup Retention Simulator","item":"https://prohomelab.com/en/tools/backup-retention/"}]}</script><script type="application/ld+json">{"@context":"https://schema.org","@type":"FAQPage","mainEntity":[{"@type":"Question","name":"Why does PBS Prune not free disk space immediately?","acceptedAnswer":{"@type":"Answer","text":"Prune only removes index references to expired snapshots. Actual chunk files are deleted later by Garbage Collection. Never mount a PBS datastore with noatime, because phase 1 of GC relies on access time updates to mark live chunks."}},{"@type":"Question","name":"How does PBS retention differ from Restic and Borg?","acceptedAnswer":{"@type":"Answer","text":"PBS claims snapshots sequentially across keep-last, keep-hourly, keep-daily and so on. Restic and Borg evaluate each calendar bucket independently and take their union, so a single snapshot often satisfies multiple rules and total kept points are lower."}},{"@type":"Question","name":"Do ZFS snapshots from Sanoid replace real backups?","acceptedAnswer":{"@type":"Answer","text":"No. Snapshots protect against accidental deletion, bad updates and ransomware, but they live on the same disks and pool. If the pool fails, snapshots vanish with it. Pair Sanoid with off-host replication (Syncoid) or backups (PBS, Restic)."}},{"@type":"Question","name":"Does keep-hourly help with a daily backup schedule?","acceptedAnswer":{"@type":"Answer","text":"With one backup per day, there is only one candidate per calendar day, so keep-hourly behaves like extra daily copies instead of hourly restore points. Use it only when jobs run hourly or every few hours."}},{"@type":"Question","name":"Why does the estimate add +25% headroom?","acceptedAnswer":{"@type":"Answer","text":"ZFS pools should generally stay below ~80% full to avoid fragmentation and write slowdowns. PBS and Restic also benefit from free space during Garbage Collection and prune runs."}},{"@type":"Question","name":"How do I apply these numbers in Zerobyte?","acceptedAnswer":{"@type":"Answer","text":"Zerobyte runs on top of Restic. Select Restic / Zerobyte and open the Maintenance tab to see the exact Keep Last / Hourly / Daily / Weekly / Monthly / Yearly values for the Zerobyte Backups form, plus the equivalent restic forget CLI command."}}]}</script><script>
+      // Light or dark before first paint, so a dark page never flashes white.
+      // data-mode is the choice (system, light, dark), data-theme the result (light or dark).
+      (() => {
+        const d = document.documentElement;
+        const media = matchMedia('(prefers-color-scheme: dark)');
+        let mode = d.dataset.defaultMode || 'system';
+        if (d.dataset.modeSwitch) {
+          try {
+            const saved = localStorage.getItem('phl-theme');
+            if (saved === 'system' || saved === 'light' || saved === 'dark') mode = saved;
+          } catch (e) {}
+        }
+        const apply = () => {
+          d.dataset.mode = mode;
+          d.dataset.theme = mode === 'system' ? (media.matches ? 'dark' : 'light') : mode;
+        };
+        apply();
+        media.addEventListener('change', () => mode === 'system' && apply());
+        window.__phlSetMode = (next) => {
+          mode = next;
+          try {
+            localStorage.setItem('phl-theme', next);
+          } catch (e) {}
+          apply();
+        };
+      })();
+    </script><style>:root:root{--phl-font-body:-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif, 'Apple Color Emoji', 'Segoe UI Emoji', 'Segoe UI Symbol';--phl-font-heading:-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif, 'Apple Color Emoji', 'Segoe UI Emoji', 'Segoe UI Symbol';--phl-font-mono:'SF Mono', SFMono-Regular, Consolas, 'Liberation Mono', Menlo, Courier, monospace}</style><script>(function(){const ym = {"id":"103870927","webvisor":true,"clickmap":true,"trackLinks":true,"accurateTrackBounce":true,"ecommerce":"dataLayer"};
+const ga = {"id":"G-VRHQGK81S9"};
+const umami = {"src":"https://stats.prohomelab.com/script.js","websiteId":"31518a04-7f00-4d16-99f3-759c057c7bf2","recorder":true,"recorderSrc":"https://stats.prohomelab.com/recorder.js"};
+const consent = "opt-in";
+
+      (() => {
+        let started = false;
+        const add = (src, attrs = {}) => {
+          const s = document.createElement('script');
+          s.async = true;
+          s.src = src;
+          for (const [k, v] of Object.entries(attrs)) s.setAttribute(k, v);
+          document.head.appendChild(s);
+        };
+        window.__phlAnalytics = () => {
+          if (started) return;
+          started = true;
+          if (ym) {
+            window.ym = window.ym || function () { (window.ym.a = window.ym.a || []).push(arguments); };
+            window.ym.l = Date.now();
+            add(`https://mc.yandex.ru/metrika/tag.js?id=${ym.id}`);
+            const opts = { ssr: true, webvisor: ym.webvisor, clickmap: ym.clickmap, accurateTrackBounce: ym.accurateTrackBounce, trackLinks: ym.trackLinks };
+            if (ym.ecommerce) opts.ecommerce = ym.ecommerce;
+            window.ym(Number(ym.id), 'init', opts);
+          }
+          if (ga) {
+            window.dataLayer = window.dataLayer || [];
+            window.gtag = function () { window.dataLayer.push(arguments); };
+            window.gtag('js', new Date());
+            window.gtag('config', ga.id);
+            add(`https://www.googletagmanager.com/gtag/js?id=${ga.id}`);
+          }
+          if (umami) {
+            const attrs = { 'data-website-id': umami.websiteId };
+            if (umami.domains) attrs['data-domains'] = umami.domains;
+            add(umami.src, { ...attrs, defer: '' });
+            if (umami.recorder) add(umami.recorderSrc, { ...attrs, defer: '' });
+          }
+        };
+        let choice = null;
+        try { choice = localStorage.getItem('phl-consent'); } catch (e) {}
+        if (consent !== 'opt-in' || choice === 'granted') window.__phlAnalytics();
+      })();
+    })();</script><style>.tool-about[data-astro-cid-6hnvvix3]{max-width:46rem;color:var(--phl-text);margin:2rem 0 0;font-size:.9375rem;line-height:1.6}.tool-about[data-astro-cid-6hnvvix3] h2[data-astro-cid-6hnvvix3]{font-family:var(--phl-font-heading);margin:1.75rem 0 .5rem;font-size:1.2rem;line-height:1.3}.tool-about[data-astro-cid-6hnvvix3] h2[data-astro-cid-6hnvvix3]:first-child{margin-top:0}.tool-about[data-astro-cid-6hnvvix3] h3[data-astro-cid-6hnvvix3]{font-family:var(--phl-font-heading);margin:1.1rem 0 .3rem;font-size:1rem;line-height:1.35}.tool-about[data-astro-cid-6hnvvix3] p[data-astro-cid-6hnvvix3]{margin:0 0 .6rem}.tool-about[data-astro-cid-6hnvvix3] code{font-family:var(--phl-font-mono);overflow-wrap:anywhere;padding:0;font-size:.88em;display:inline}
+</style><link rel="stylesheet" href="/_astro/Base.QrEVh6GL.css"><link rel="stylesheet" href="/_astro/traefik-compose.B1A2l_b8.css"><style>.br-presets{flex-wrap:wrap;gap:.4rem;padding:.85rem 1rem 0;display:flex}.br-preset{border:1px solid var(--phl-line);border-radius:var(--phl-radius);background:var(--tc-field);min-height:36px;color:var(--phl-muted);cursor:pointer;padding:.3rem .65rem;font-size:.8125rem;font-weight:500}.br-preset:hover{border-color:var(--phl-accent);color:var(--phl-text)}.br .br-preset[aria-pressed=true]{background:var(--phl-surface);border-color:var(--phl-accent);color:var(--phl-heading)}@media (pointer:coarse){.br-preset{min-height:44px}}.br-kpis{border-bottom:1px solid var(--phl-line);background:var(--phl-surface);grid-template-columns:repeat(2,minmax(0,1fr));gap:.5rem;padding:.85rem 1rem;display:grid}@media (width>=560px){.br-kpis{grid-template-columns:repeat(4,minmax(0,1fr))}}.br-kpi{border:1px solid var(--phl-line);border-radius:var(--phl-radius);background:var(--tc-field);padding:.55rem .65rem}.br-kpi span{color:var(--phl-muted);font-size:.75rem;line-height:1.25;display:block}.br-kpi strong{font:600 1.05rem/1.2 var(--phl-font-mono);color:var(--phl-heading);font-variant-numeric:tabular-nums;margin-top:.2rem;display:block}.br-timeline{border-bottom:1px solid var(--phl-line);background:var(--phl-surface);padding:.85rem 1rem}.br-timeline-head{justify-content:space-between;align-items:baseline;gap:.5rem;margin-bottom:.45rem;display:flex}.br-timeline-head strong{color:var(--phl-heading);font-size:.8125rem}.br-timeline-head span{color:var(--phl-muted);font-size:.75rem}.br-track{border-radius:var(--phl-radius);border:1px solid var(--phl-line);background:var(--tc-field);height:28px;position:relative;overflow:hidden}.br-dot{background:var(--phl-accent);opacity:.85;border-radius:1px;width:3px;margin-left:-1.5px;position:absolute;top:4px;bottom:4px}.br-dot[data-rule=last]{background:#6b7280}.br-dot[data-rule=hourly]{background:#38bdf8}.br-dot[data-rule=daily]{background:#2dd4bf}.br-dot[data-rule=weekly]{background:#34d399}.br-dot[data-rule=monthly]{background:#a3e635}.br-dot[data-rule=yearly]{background:#f0a332}.br-axis{color:var(--phl-muted);justify-content:space-between;margin-top:.25rem;font-size:.75rem;display:flex}.br-spans{grid-template-columns:repeat(4,minmax(0,1fr));gap:.4rem;margin-top:.6rem;display:grid}.br-span{border:1px solid var(--phl-line);border-radius:var(--phl-radius);color:var(--phl-muted);justify-content:space-between;align-items:center;padding:.25rem .45rem;font-size:.75rem;display:flex}.br-span b{font-family:var(--phl-font-mono);color:var(--phl-heading);font-weight:600}.br-mode-note{border-bottom:1px solid var(--phl-line);background:var(--phl-surface);color:var(--phl-muted);padding:.45rem 1rem;font-size:.8125rem}.br-tabs{border-bottom:1px solid var(--phl-line);background:var(--phl-surface);flex-wrap:wrap;gap:.25rem;padding:.5rem 1rem 0;display:flex}.br-tab{border-radius:var(--phl-radius) var(--phl-radius) 0 0;min-height:38px;color:var(--phl-muted);cursor:pointer;background:0 0;border:1px solid #0000;border-bottom:0;margin-bottom:-1px;padding:.35rem .75rem;font-size:.84rem;font-weight:500}.br-tab:hover{color:var(--phl-text)}.br .br-tab[aria-selected=true]{background:var(--tc-code-bg);border-color:var(--phl-line);border-bottom:1px solid var(--tc-code-bg);color:var(--phl-heading);font-weight:600}@media (pointer:coarse){.br-tab{min-height:44px}}.br-keep-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:.65rem;display:grid}@media (width>=560px){.br-keep-grid{grid-template-columns:repeat(3,minmax(0,1fr))}}.br [hidden]{display:none!important}@media (width>=560px){.tc-guides.br-guides ul{grid-template-columns:repeat(2,minmax(0,1fr))}}@media (width>=960px){.tc-guides.br-guides ul{grid-template-columns:repeat(4,minmax(0,1fr))}}
+</style></head><body id="top"><template id="phl-lang-ru"><div class="phl-langbar" lang="ru" role="region" aria-label="Эта страница есть на русском"><div class="phl-langbar-inner"><p>Эта страница есть на русском</p><div class="phl-langbar-actions"><a href="/tools/backup-retention/" hreflang="ru" data-phl-lang="ru">Читать на русском</a><button type="button" data-phl-lang-stay>Остаться</button></div></div></div></template><script>(function(){const data = {"cur":"en","alts":{"ru":"/tools/backup-retention/"},"match":{"ru":["ru","uk","be","kk"],"en":["en"]},"byLang":{"ru":"ru","en":"en"},"fallback":"en"};
+
+        (() => {
+          const store = (v) => { try { localStorage.setItem('phl-lang', v); } catch (e) {} };
+          // An explicit choice anywhere (language switcher, the bar) is remembered.
+          document.addEventListener('click', (e) => {
+            const go = e.target.closest('[data-phl-lang]');
+            if (go) return store(go.dataset.phlLang);
+            const link = e.target.closest('a[hreflang]');
+            const key = link && data.byLang[link.getAttribute('hreflang').toLowerCase()];
+            if (key) return store(key);
+            const stay = e.target.closest('[data-phl-lang-stay]');
+            if (stay) { store(data.cur); stay.closest('.phl-langbar')?.remove(); }
+          });
+          let saved = null;
+          try { saved = localStorage.getItem('phl-lang'); } catch (e) {}
+          const list = (navigator.languages && navigator.languages.length ? navigator.languages : [navigator.language || ''])
+            .map((l) => String(l).toLowerCase().split('-')[0]);
+          const fits = (key, code) => (data.match[key] || []).includes(code);
+          // The language this reader reads, for other parts of the page (the analytics banner):
+          // the stored choice, else the page language if the browser fits it, else the first
+          // locale the browser fits, else the fallback, else the page language.
+          window.__phlReaderLocale = () => {
+            if (saved && data.match[saved]) return saved;
+            if (list.some((code) => fits(data.cur, code))) return data.cur;
+            for (const code of list) {
+              const key = Object.keys(data.match).find((k) => fits(k, code));
+              if (key) return key;
+            }
+            return data.fallback || data.cur;
+          };
+          if (saved || !Object.keys(data.alts).length) return;
+          if (list.some((code) => fits(data.cur, code))) return;
+          let target = null;
+          for (const code of list) {
+            target = Object.keys(data.alts).find((key) => fits(key, code)) || null;
+            if (target) break;
+          }
+          if (!target && data.fallback && data.fallback !== data.cur && data.alts[data.fallback]) target = data.fallback;
+          const tpl = target && document.getElementById('phl-lang-' + target);
+          if (tpl) document.body.prepend(tpl.content.cloneNode(true));
+        })();
+      })();</script><a class="phl-skip" href="#phl-content">Skip to content</a><header class="phl-header phl-header-sticky"><div class="phl-header-inner"><a class="phl-brand" href="/en/"><img class="phl-logo phl-logo-light" src="/prohomelab-mark.svg" alt><span class="phl-brand-name">ProHomeLab</span><span class="phl-brand-point" aria-hidden="true"></span></a><nav class="phl-nav" aria-label="Main menu"><ul class="phl-nav-list"><li><a href="/en/blog/">All Articles</a></li><li><details class="phl-dropdown" data-phl-dropdown><summary>Topics<svg xmlns="http://www.w3.org/2000/svg" width="1em" height="1em" viewBox="0 0 24 24" class="phl-icon phl-chevron" aria-hidden="true" focusable="false"><path fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="m6 9l6 6l6-6"/></svg></summary><ul class="phl-dropdown-panel"><li><a href="/en/posts/">Topics</a></li><li><a href="/en/posts/authentik/">Authentik</a></li><li><a href="/en/posts/backup/">Backup</a></li><li><a href="/en/posts/crowdsec/">Crowdsec</a></li><li><a href="/en/posts/docker-ui/">Docker UI</a></li><li><a href="/en/posts/hardware/">Hardware</a></li><li><a href="/en/posts/media-servers/">Media Servers</a></li><li><a href="/en/posts/network/">Network</a></li><li><a href="/en/posts/nextcloud/">Nextcloud</a></li><li><a href="/en/posts/opnsense/">OPNsense</a></li><li><a href="/en/posts/pkm/">PKM</a></li><li><a href="/en/posts/podman/">Podman</a></li><li><a href="/en/posts/proxmox/">Proxmox</a></li><li><a href="/en/posts/selfhosting/">Self-hosting</a></li><li><a href="/en/posts/single-sign-on/">Single Sign On</a></li><li><a href="/en/posts/terraform/">Terraform</a></li><li><a href="/en/posts/traefik/">Traefik</a></li></ul></details></li><li><a href="/en/posts/news/">News</a></li><li><a href="/en/categories/">Categories</a></li><li><a href="/en/tools/" aria-current="page">Tools</a></li><li><a href="/en/about/">About</a></li></ul></nav><div class="phl-header-tools phl-has-mobile-menu"><button type="button" class="phl-search-button" data-phl-search-open aria-label="Search" title="Search" hidden><svg xmlns="http://www.w3.org/2000/svg" width="1em" height="1em" viewBox="0 0 24 24" class="phl-icon" aria-hidden="true" focusable="false"><g fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2"><path d="m21 21l-4.34-4.34"/><circle cx="11" cy="11" r="8"/></g></svg></button><dialog class="phl-search" data-phl-search aria-label="Search"><div class="phl-search-box"><div class="phl-search-field"><svg xmlns="http://www.w3.org/2000/svg" width="1em" height="1em" viewBox="0 0 24 24" class="phl-icon" aria-hidden="true" focusable="false"><g fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2"><path d="m21 21l-4.34-4.34"/><circle cx="11" cy="11" r="8"/></g></svg><input type="search" data-phl-search-input placeholder="Search the site" aria-label="Search the site" autocomplete="off" spellcheck="false"><button type="button" class="phl-search-close" data-phl-search-close aria-label="Close"><svg xmlns="http://www.w3.org/2000/svg" width="1em" height="1em" viewBox="0 0 24 24" class="phl-icon" aria-hidden="true" focusable="false"><path fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M18 6L6 18M6 6l12 12"/></svg></button></div><p class="phl-search-status" data-phl-search-status role="status" aria-live="polite"></p><ol class="phl-search-results" data-phl-search-results></ol><button type="button" class="phl-search-more" data-phl-search-more hidden>Show more</button></div></dialog><script>(function(){const options = {"shortcut":true,"pageSize":8,"text":{"noResults":"Nothing found","loading":"Searching","unavailable":"Search works on the built site (astro build)","more":"Show more"}};
+
+  (() => {
+    const open = document.querySelector('[data-phl-search-open]');
+    const dialog = document.querySelector('[data-phl-search]');
+    if (!open || !dialog || typeof dialog.showModal !== 'function') return;
+    const input = dialog.querySelector('[data-phl-search-input]');
+    const list = dialog.querySelector('[data-phl-search-results]');
+    const status = dialog.querySelector('[data-phl-search-status]');
+    const more = dialog.querySelector('[data-phl-search-more]');
+    const t = options.text;
+    let pagefind = null;
+    let failed = false;
+    let results = [];
+    let shown = 0;
+    let query = 0;
+    open.hidden = false;
+
+    const load = async () => {
+      if (pagefind || failed) return pagefind;
+      try {
+        pagefind = await import(/* @vite-ignore */ '/pagefind/pagefind.js');
+        await pagefind.init();
+      } catch (e) {
+        failed = true;
+        pagefind = null;
+      }
+      return pagefind;
+    };
+    const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
+    const render = async () => {
+      const page = results.slice(shown, shown + options.pageSize);
+      const id = query;
+      const data = await Promise.all(page.map((r) => r.data()));
+      if (id !== query) return;
+      for (const d of data) {
+        const li = document.createElement('li');
+        const sub = (d.sub_results || []).filter((x) => x.url !== d.url).slice(0, 2);
+        li.innerHTML =
+          `<a class="phl-search-hit" href="${esc(d.url)}"><span class="phl-search-title">${esc(d.meta?.title || d.url)}</span>` +
+          `<span class="phl-search-excerpt">${d.excerpt || ''}</span></a>` +
+          (sub.length
+            ? `<ul class="phl-search-sub">${sub.map((x) => `<li><a href="${esc(x.url)}">${esc(x.title)}</a></li>`).join('')}</ul>`
+            : '');
+        list.appendChild(li);
+      }
+      shown += page.length;
+      more.hidden = shown >= results.length;
+    };
+    const run = async () => {
+      const term = input.value.trim();
+      const id = ++query;
+      list.innerHTML = '';
+      more.hidden = true;
+      shown = 0;
+      if (!term) { status.textContent = ''; return; }
+      status.textContent = t.loading;
+      const pf = await load();
+      if (id !== query) return;
+      if (!pf) { status.textContent = t.unavailable; return; }
+      const res = await pf.debouncedSearch(term, {}, 200);
+      if (res === null || id !== query) return;
+      results = res.results;
+      status.textContent = results.length ? '' : t.noResults;
+      await render();
+    };
+
+    const show = () => {
+      dialog.showModal();
+      input.focus();
+      input.select();
+      load();
+    };
+    open.addEventListener('click', show);
+    dialog.querySelector('[data-phl-search-close]').addEventListener('click', () => dialog.close());
+    // A click on the backdrop (outside the box) closes the dialog.
+    dialog.addEventListener('click', (e) => { if (e.target === dialog) dialog.close(); });
+    input.addEventListener('input', run);
+    more.addEventListener('click', render);
+    // Enter opens the first result.
+    input.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter') {
+        const first = list.querySelector('a');
+        if (first) { e.preventDefault(); location.href = first.href; }
+      }
+    });
+    if (options.shortcut) {
+      document.addEventListener('keydown', (e) => {
+        if (dialog.open) return;
+        const typing = /^(input|textarea|select)$/i.test(e.target.tagName) || e.target.isContentEditable;
+        if ((e.key === '/' && !typing) || (e.key.toLowerCase() === 'k' && (e.ctrlKey || e.metaKey))) {
+          e.preventDefault();
+          show();
+        }
+      });
+    }
+  })();
+})();</script><ul class="phl-social-links phl-header-social" aria-label="Social links"><li><a href="https://www.youtube.com/@prohomelab" rel="me noopener noreferrer" target="_blank" aria-label="YouTube" title="YouTube" style="--phl-brand-l:#ff0000;--phl-brand-d:#ff0000" data-phl-brand><svg xmlns="http://www.w3.org/2000/svg" width="1em" height="1em" viewBox="0 0 24 24" class="phl-icon" aria-hidden="true" focusable="false"><path fill="currentColor" d="M23.498 6.186a3.02 3.02 0 0 0-2.122-2.136C19.505 3.545 12 3.545 12 3.545s-7.505 0-9.377.505A3.02 3.02 0 0 0 .502 6.186C0 8.07 0 12 0 12s0 3.93.502 5.814a3.02 3.02 0 0 0 2.122 2.136c1.871.505 9.376.505 9.376.505s7.505 0 9.377-.505a3.02 3.02 0 0 0 2.122-2.136C24 15.93 24 12 24 12s0-3.93-.502-5.814M9.545 15.568V8.432L15.818 12z"/></svg></a></li><li><a href="https://github.com/stilicho2011/ubuntu_rep" rel="me noopener noreferrer" target="_blank" aria-label="GitHub" title="GitHub" style="--phl-brand-l:#181717" data-phl-brand><svg xmlns="http://www.w3.org/2000/svg" width="1em" height="1em" viewBox="0 0 24 24" class="phl-icon" aria-hidden="true" focusable="false"><path fill="currentColor" d="M12 .297c-6.63 0-12 5.373-12 12c0 5.303 3.438 9.8 8.205 11.385c.6.113.82-.258.82-.577c0-.285-.01-1.04-.015-2.04c-3.338.724-4.042-1.61-4.042-1.61C4.422 18.07 3.633 17.7 3.633 17.7c-1.087-.744.084-.729.084-.729c1.205.084 1.838 1.236 1.838 1.236c1.07 1.835 2.809 1.305 3.495.998c.108-.776.417-1.305.76-1.605c-2.665-.3-5.466-1.332-5.466-5.93c0-1.31.465-2.38 1.235-3.22c-.135-.303-.54-1.523.105-3.176c0 0 1.005-.322 3.3 1.23c.96-.267 1.98-.399 3-.405c1.02.006 2.04.138 3 .405c2.28-1.552 3.285-1.23 3.285-1.23c.645 1.653.24 2.873.12 3.176c.765.84 1.23 1.91 1.23 3.22c0 4.61-2.805 5.625-5.475 5.92c.42.36.81 1.096.81 2.22c0 1.606-.015 2.896-.015 3.286c0 .315.21.69.825.57C20.565 22.092 24 17.592 24 12.297c0-6.627-5.373-12-12-12"/></svg></a></li><li><a href="https://t.me/stilicho2011_videos" rel="me noopener noreferrer" target="_blank" aria-label="Telegram" title="Telegram" style="--phl-brand-l:#1991cd;--phl-brand-d:#26a5e4" data-phl-brand><svg xmlns="http://www.w3.org/2000/svg" width="1em" height="1em" viewBox="0 0 24 24" class="phl-icon" aria-hidden="true" focusable="false"><path fill="currentColor" d="M11.944 0A12 12 0 0 0 0 12a12 12 0 0 0 12 12a12 12 0 0 0 12-12A12 12 0 0 0 12 0zm4.962 7.224c.1-.002.321.023.465.14a.5.5 0 0 1 .171.325c.016.093.036.306.02.472c-.18 1.898-.962 6.502-1.36 8.627c-.168.9-.499 1.201-.82 1.23c-.696.065-1.225-.46-1.9-.902c-1.056-.693-1.653-1.124-2.678-1.8c-1.185-.78-.417-1.21.258-1.91c.177-.184 3.247-2.977 3.307-3.23c.007-.032.014-.15-.056-.212s-.174-.041-.249-.024q-.159.037-5.061 3.345q-.72.495-1.302.48c-.428-.008-1.252-.241-1.865-.44c-.752-.245-1.349-.374-1.297-.789q.04-.324.893-.663q5.247-2.286 6.998-3.014c3.332-1.386 4.025-1.627 4.476-1.635"/></svg></a></li><li><a href="https://boosty.to/stilicho2011" rel="me noopener noreferrer" target="_blank" aria-label="Boosty" title="Boosty" style="--phl-brand-l:#f05822;--phl-brand-d:#f15f2c" data-phl-brand><svg xmlns="http://www.w3.org/2000/svg" width="1em" height="1em" viewBox="0 0 24 24" class="phl-icon" aria-hidden="true" focusable="false"><path fill="currentColor" d="M2.661 14.337L6.801 0h6.362L11.88 4.444l-.038.077l-3.378 11.733h3.15q-1.982 4.934-3.086 7.733c-5.816-.063-7.442-4.228-6.02-9.155M8.554 24l7.67-11.035h-3.25l2.83-7.073c4.852.508 7.137 4.33 5.791 8.952C20.16 19.81 14.344 24 8.68 24h-.127z"/></svg></a></li></ul><a class="phl-lang-link" href="/tools/backup-retention/" hreflang="ru" lang="ru" title="Language" data-phl-lang="ru">RU</a><button type="button" class="phl-mode-switch" data-phl-mode-switch data-labels="{&quot;system&quot;:&quot;System&quot;,&quot;light&quot;:&quot;Light&quot;,&quot;dark&quot;:&quot;Dark&quot;}" data-title="Color mode" aria-label="Color mode" title="Color mode"><span class="phl-mode-icon" data-for="system"><svg xmlns="http://www.w3.org/2000/svg" width="1em" height="1em" viewBox="0 0 24 24" class="phl-icon" aria-hidden="true" focusable="false"><g fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2"><rect width="20" height="14" x="2" y="3" rx="2"/><path d="M8 21h8m-4-4v4"/></g></svg></span><span class="phl-mode-icon" data-for="light"><svg xmlns="http://www.w3.org/2000/svg" width="1em" height="1em" viewBox="0 0 24 24" class="phl-icon" aria-hidden="true" focusable="false"><g fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M4.93 4.93l1.41 1.41m11.32 11.32l1.41 1.41M2 12h2m16 0h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/></g></svg></span><span class="phl-mode-icon" data-for="dark"><svg xmlns="http://www.w3.org/2000/svg" width="1em" height="1em" viewBox="0 0 24 24" class="phl-icon" aria-hidden="true" focusable="false"><path fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M20.985 12.486a9 9 0 1 1-9.473-9.472c.405-.022.617.46.402.803a6 6 0 0 0 8.268 8.268c.344-.215.825-.004.803.401"/></svg></span></button><script>
+  (() => {
+    const order = ['system', 'light', 'dark'];
+    const label = (b) => {
+      const mode = document.documentElement.dataset.mode || 'system';
+      const names = JSON.parse(b.dataset.labels || '{}');
+      const text = `${b.dataset.title}: ${names[mode] || mode}`;
+      b.setAttribute('aria-label', text);
+      b.title = text;
+    };
+    document.querySelectorAll('[data-phl-mode-switch]:not([data-ready])').forEach((b) => {
+      b.dataset.ready = '';
+      label(b);
+      b.addEventListener('click', () => {
+        const now = document.documentElement.dataset.mode || 'system';
+        const next = order[(order.indexOf(now) + 1) % order.length];
+        if (window.__phlSetMode) window.__phlSetMode(next);
+        document.querySelectorAll('[data-phl-mode-switch]').forEach(label);
+      });
+    });
+  })();
+</script><details class="phl-mobile-menu" data-phl-dropdown><summary aria-label="Menu"><span class="phl-mobile-open"><svg xmlns="http://www.w3.org/2000/svg" width="1em" height="1em" viewBox="0 0 24 24" class="phl-icon" aria-hidden="true" focusable="false"><path fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 5h16M4 12h16M4 19h16"/></svg></span><span class="phl-mobile-close"><svg xmlns="http://www.w3.org/2000/svg" width="1em" height="1em" viewBox="0 0 24 24" class="phl-icon" aria-hidden="true" focusable="false"><path fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M18 6L6 18M6 6l12 12"/></svg></span></summary><nav class="phl-mobile-panel" aria-label="Main menu"><ul class="phl-mobile-list"><li><a href="/en/blog/">All Articles</a></li><li><details><summary>Topics<svg xmlns="http://www.w3.org/2000/svg" width="1em" height="1em" viewBox="0 0 24 24" class="phl-icon phl-chevron" aria-hidden="true" focusable="false"><path fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="m6 9l6 6l6-6"/></svg></summary><ul><li><a href="/en/posts/">Topics</a></li><li><a href="/en/posts/authentik/">Authentik</a></li><li><a href="/en/posts/backup/">Backup</a></li><li><a href="/en/posts/crowdsec/">Crowdsec</a></li><li><a href="/en/posts/docker-ui/">Docker UI</a></li><li><a href="/en/posts/hardware/">Hardware</a></li><li><a href="/en/posts/media-servers/">Media Servers</a></li><li><a href="/en/posts/network/">Network</a></li><li><a href="/en/posts/nextcloud/">Nextcloud</a></li><li><a href="/en/posts/opnsense/">OPNsense</a></li><li><a href="/en/posts/pkm/">PKM</a></li><li><a href="/en/posts/podman/">Podman</a></li><li><a href="/en/posts/proxmox/">Proxmox</a></li><li><a href="/en/posts/selfhosting/">Self-hosting</a></li><li><a href="/en/posts/single-sign-on/">Single Sign On</a></li><li><a href="/en/posts/terraform/">Terraform</a></li><li><a href="/en/posts/traefik/">Traefik</a></li></ul></details></li><li><a href="/en/posts/news/">News</a></li><li><a href="/en/categories/">Categories</a></li><li><a href="/en/tools/" aria-current="page">Tools</a></li><li><a href="/en/about/">About</a></li></ul><ul class="phl-social-links phl-mobile-social" aria-label="Social links"><li><a href="https://www.youtube.com/@prohomelab" rel="me noopener noreferrer" target="_blank" aria-label="YouTube" title="YouTube" style="--phl-brand-l:#ff0000;--phl-brand-d:#ff0000" data-phl-brand><svg xmlns="http://www.w3.org/2000/svg" width="1em" height="1em" viewBox="0 0 24 24" class="phl-icon" aria-hidden="true" focusable="false"><path fill="currentColor" d="M23.498 6.186a3.02 3.02 0 0 0-2.122-2.136C19.505 3.545 12 3.545 12 3.545s-7.505 0-9.377.505A3.02 3.02 0 0 0 .502 6.186C0 8.07 0 12 0 12s0 3.93.502 5.814a3.02 3.02 0 0 0 2.122 2.136c1.871.505 9.376.505 9.376.505s7.505 0 9.377-.505a3.02 3.02 0 0 0 2.122-2.136C24 15.93 24 12 24 12s0-3.93-.502-5.814M9.545 15.568V8.432L15.818 12z"/></svg></a></li><li><a href="https://github.com/stilicho2011/ubuntu_rep" rel="me noopener noreferrer" target="_blank" aria-label="GitHub" title="GitHub" style="--phl-brand-l:#181717" data-phl-brand><svg xmlns="http://www.w3.org/2000/svg" width="1em" height="1em" viewBox="0 0 24 24" class="phl-icon" aria-hidden="true" focusable="false"><path fill="currentColor" d="M12 .297c-6.63 0-12 5.373-12 12c0 5.303 3.438 9.8 8.205 11.385c.6.113.82-.258.82-.577c0-.285-.01-1.04-.015-2.04c-3.338.724-4.042-1.61-4.042-1.61C4.422 18.07 3.633 17.7 3.633 17.7c-1.087-.744.084-.729.084-.729c1.205.084 1.838 1.236 1.838 1.236c1.07 1.835 2.809 1.305 3.495.998c.108-.776.417-1.305.76-1.605c-2.665-.3-5.466-1.332-5.466-5.93c0-1.31.465-2.38 1.235-3.22c-.135-.303-.54-1.523.105-3.176c0 0 1.005-.322 3.3 1.23c.96-.267 1.98-.399 3-.405c1.02.006 2.04.138 3 .405c2.28-1.552 3.285-1.23 3.285-1.23c.645 1.653.24 2.873.12 3.176c.765.84 1.23 1.91 1.23 3.22c0 4.61-2.805 5.625-5.475 5.92c.42.36.81 1.096.81 2.22c0 1.606-.015 2.896-.015 3.286c0 .315.21.69.825.57C20.565 22.092 24 17.592 24 12.297c0-6.627-5.373-12-12-12"/></svg></a></li><li><a href="https://t.me/stilicho2011_videos" rel="me noopener noreferrer" target="_blank" aria-label="Telegram" title="Telegram" style="--phl-brand-l:#1991cd;--phl-brand-d:#26a5e4" data-phl-brand><svg xmlns="http://www.w3.org/2000/svg" width="1em" height="1em" viewBox="0 0 24 24" class="phl-icon" aria-hidden="true" focusable="false"><path fill="currentColor" d="M11.944 0A12 12 0 0 0 0 12a12 12 0 0 0 12 12a12 12 0 0 0 12-12A12 12 0 0 0 12 0zm4.962 7.224c.1-.002.321.023.465.14a.5.5 0 0 1 .171.325c.016.093.036.306.02.472c-.18 1.898-.962 6.502-1.36 8.627c-.168.9-.499 1.201-.82 1.23c-.696.065-1.225-.46-1.9-.902c-1.056-.693-1.653-1.124-2.678-1.8c-1.185-.78-.417-1.21.258-1.91c.177-.184 3.247-2.977 3.307-3.23c.007-.032.014-.15-.056-.212s-.174-.041-.249-.024q-.159.037-5.061 3.345q-.72.495-1.302.48c-.428-.008-1.252-.241-1.865-.44c-.752-.245-1.349-.374-1.297-.789q.04-.324.893-.663q5.247-2.286 6.998-3.014c3.332-1.386 4.025-1.627 4.476-1.635"/></svg></a></li><li><a href="https://boosty.to/stilicho2011" rel="me noopener noreferrer" target="_blank" aria-label="Boosty" title="Boosty" style="--phl-brand-l:#f05822;--phl-brand-d:#f15f2c" data-phl-brand><svg xmlns="http://www.w3.org/2000/svg" width="1em" height="1em" viewBox="0 0 24 24" class="phl-icon" aria-hidden="true" focusable="false"><path fill="currentColor" d="M2.661 14.337L6.801 0h6.362L11.88 4.444l-.038.077l-3.378 11.733h3.15q-1.982 4.934-3.086 7.733c-5.816-.063-7.442-4.228-6.02-9.155M8.554 24l7.67-11.035h-3.25l2.83-7.073c4.852.508 7.137 4.33 5.791 8.952C20.16 19.81 14.344 24 8.68 24h-.127z"/></svg></a></li></ul><p class="phl-mobile-mode"><span>Color mode</span><button type="button" class="phl-mode-switch" data-phl-mode-switch data-labels="{&quot;system&quot;:&quot;System&quot;,&quot;light&quot;:&quot;Light&quot;,&quot;dark&quot;:&quot;Dark&quot;}" data-title="Color mode" aria-label="Color mode" title="Color mode"><span class="phl-mode-icon" data-for="system"><svg xmlns="http://www.w3.org/2000/svg" width="1em" height="1em" viewBox="0 0 24 24" class="phl-icon" aria-hidden="true" focusable="false"><g fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2"><rect width="20" height="14" x="2" y="3" rx="2"/><path d="M8 21h8m-4-4v4"/></g></svg></span><span class="phl-mode-icon" data-for="light"><svg xmlns="http://www.w3.org/2000/svg" width="1em" height="1em" viewBox="0 0 24 24" class="phl-icon" aria-hidden="true" focusable="false"><g fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M4.93 4.93l1.41 1.41m11.32 11.32l1.41 1.41M2 12h2m16 0h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/></g></svg></span><span class="phl-mode-icon" data-for="dark"><svg xmlns="http://www.w3.org/2000/svg" width="1em" height="1em" viewBox="0 0 24 24" class="phl-icon" aria-hidden="true" focusable="false"><path fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M20.985 12.486a9 9 0 1 1-9.473-9.472c.405-.022.617.46.402.803a6 6 0 0 0 8.268 8.268c.344-.215.825-.004.803.401"/></svg></span></button><script>
+  (() => {
+    const order = ['system', 'light', 'dark'];
+    const label = (b) => {
+      const mode = document.documentElement.dataset.mode || 'system';
+      const names = JSON.parse(b.dataset.labels || '{}');
+      const text = `${b.dataset.title}: ${names[mode] || mode}`;
+      b.setAttribute('aria-label', text);
+      b.title = text;
+    };
+    document.querySelectorAll('[data-phl-mode-switch]:not([data-ready])').forEach((b) => {
+      b.dataset.ready = '';
+      label(b);
+      b.addEventListener('click', () => {
+        const now = document.documentElement.dataset.mode || 'system';
+        const next = order[(order.indexOf(now) + 1) % order.length];
+        if (window.__phlSetMode) window.__phlSetMode(next);
+        document.querySelectorAll('[data-phl-mode-switch]').forEach(label);
+      });
+    });
+  })();
+</script></p></nav></details></div></div></header><script>
+  // Close open menus on outside click, on Escape, and when another one opens.
+  (() => {
+    if (window.__phlDropdowns) return;
+    window.__phlDropdowns = true;
+    const all = () => document.querySelectorAll('[data-phl-dropdown][open]');
+    document.addEventListener('click', (e) => {
+      all().forEach((d) => {
+        if (!d.contains(e.target)) d.removeAttribute('open');
+      });
+    });
+    document.addEventListener('keydown', (e) => {
+      if (e.key !== 'Escape') return;
+      all().forEach((d) => {
+        d.removeAttribute('open');
+        d.querySelector('summary')?.focus();
+      });
+    });
+    document.addEventListener(
+      'toggle',
+      (e) => {
+        const d = e.target;
+        if (!d.matches?.('[data-phl-dropdown]') || !d.open) return;
+        all().forEach((o) => o !== d && !o.contains(d) && o.removeAttribute('open'));
+      },
+      true,
+    );
+  })();
+</script><main class="phl-main" id="phl-content" tabindex="-1"><div class="tc br" id="backup-retention" data-lang="en"><header class="tc-heading" data-pagefind-body><h1 data-pagefind-meta="title:Backup Retention Simulator">Backup Retention Simulator</h1><p>Simulate keep-hourly/daily/weekly/monthly/yearly rules, estimate repository size and generate ready-made configs for PBS, Sanoid, Restic (Zerobyte) or BorgBackup.</p></header><div class="tc-layout"><form id="br-form" class="tc-panel" novalidate autocomplete="off"><div class="tc-bar"><h2>Policy settings</h2><button type="button" class="tc-btn" id="br-reset">Reset</button></div><div class="br-presets" role="group" aria-label="Quick presets"><button type="button" class="br-preset" data-preset="homelab-balanced" aria-pressed="true">PBS balanced</button><button type="button" class="br-preset" data-preset="sanoid-production" aria-pressed="false">Sanoid ZFS</button><button type="button" class="br-preset" data-preset="pbs-hot-ssd" aria-pressed="false">PBS hot SSD</button><button type="button" class="br-preset" data-preset="archive-321" aria-pressed="false">3-2-1 Archive</button></div><div class="tc-fields"><label>Backup system<select name="target"><option value="pbs" selected>Proxmox Backup Server</option><option value="sanoid">Sanoid (ZFS)</option><option value="restic">Restic / Zerobyte</option><option value="borg">BorgBackup</option></select></label><label>Backup schedule<select name="schedule"><option value="hourly">Hourly</option><option value="every6h">Every 6 hours</option><option value="daily" selected>Daily</option></select></label><label class="tc-wide">Datastore / dataset / repo name<input name="targetName" required spellcheck="false" value="lenovo" aria-describedby="br-target-hint"><small id="br-target-hint">For example: lenovo, data/media, /mnt/backup/restic.</small></label><fieldset class="tc-wide tc-group"><legend class="tc-sr" hidden>Retention rules (keep)</legend><div class="tc-inner" style="padding-top:.7rem"><div style="font-weight:600;font-size:.9rem;margin-bottom:.6rem">Retention rules (keep)</div><div class="br-keep-grid"><label data-keep-last>keep-last<input name="keepLast" type="number" inputmode="numeric" min="0" max="100" step="1" value="0"></label><label>keep-hourly<input name="keepHourly" type="number" inputmode="numeric" min="0" max="168" step="1" value="0"></label><label>keep-daily<input name="keepDaily" type="number" inputmode="numeric" min="0" max="365" step="1" value="7"></label><label>keep-weekly<input name="keepWeekly" type="number" inputmode="numeric" min="0" max="104" step="1" value="4"></label><label>keep-monthly<input name="keepMonthly" type="number" inputmode="numeric" min="0" max="120" step="1" value="6"></label><label>keep-yearly<input name="keepYearly" type="number" inputmode="numeric" min="0" max="20" step="1" value="0"></label></div></div></fieldset><details class="tc-wide tc-group" open><summary>Storage size estimate</summary><div class="tc-fields tc-inner"><label>Source size (GB)<input name="sourceSizeGb" type="number" inputmode="decimal" min="0.1" step="any" value="100"></label><label>Daily change (%)<input name="dailyChangePct" type="number" inputmode="decimal" min="0" max="100" step="0.1" value="2"></label><label class="tc-wide">Dedup / compression (x)<input name="dedupRatio" type="number" inputmode="decimal" min="0.5" max="10" step="0.1" value="1.5" aria-describedby="br-dedup-hint"><small id="br-dedup-hint">1.0 - none, 1.5 - typical homelab, 2.0+ - similar VMs.</small></label></div></details></div></form><section class="tc-panel tc-result" aria-labelledby="br-output-title"><div class="tc-bar"><h2 id="br-output-title" class="tc-file">pbs-prune.sh</h2><div class="tc-actions"><button type="button" class="tc-btn" id="br-copy">Copy</button><button type="button" class="tc-btn tc-primary" id="br-download">Download</button></div></div><div class="br-kpis" id="br-kpis"><div class="br-kpi"><span>Kept snapshots</span><strong id="br-kpi-total">17</strong></div><div class="br-kpi"><span>Archive depth</span><strong id="br-kpi-oldest">149 d</strong></div><div class="br-kpi"><span>Estimated size</span><strong id="br-kpi-est">225 GB</strong></div><div class="br-kpi"><span>With +25% headroom</span><strong id="br-kpi-rec">281 GB</strong></div></div><div class="br-timeline" id="br-timeline"><div class="br-timeline-head"><strong>Recovery point timeline (log scale)</strong><span id="br-oldest-label">-149d</span></div><div class="br-track" id="br-track" aria-hidden="true"><span class="br-dot" data-rule="daily" style="left:0%" title="2026-12-27 23:00 UTC (daily)"></span><span class="br-dot" data-rule="daily" style="left:13.8%" title="2026-12-26 23:00 UTC (daily)"></span><span class="br-dot" data-rule="daily" style="left:21.9%" title="2026-12-25 23:00 UTC (daily)"></span><span class="br-dot" data-rule="daily" style="left:27.7%" title="2026-12-24 23:00 UTC (daily)"></span><span class="br-dot" data-rule="daily" style="left:32.1%" title="2026-12-23 23:00 UTC (daily)"></span><span class="br-dot" data-rule="daily" style="left:35.8%" title="2026-12-22 23:00 UTC (daily)"></span><span class="br-dot" data-rule="daily" style="left:38.8%" title="2026-12-21 23:00 UTC (daily)"></span><span class="br-dot" data-rule="weekly" style="left:41.5%" title="2026-12-20 23:00 UTC (weekly)"></span><span class="br-dot" data-rule="monthly" style="left:43.9%" title="2026-12-19 23:00 UTC (monthly)"></span><span class="br-dot" data-rule="weekly" style="left:54%" title="2026-12-13 23:00 UTC (weekly)"></span><span class="br-dot" data-rule="weekly" style="left:61.7%" title="2026-12-06 23:00 UTC (weekly)"></span><span class="br-dot" data-rule="monthly" style="left:66.5%" title="2026-11-30 23:00 UTC (monthly)"></span><span class="br-dot" data-rule="weekly" style="left:67.2%" title="2026-11-29 23:00 UTC (weekly)"></span><span class="br-dot" data-rule="monthly" style="left:81%" title="2026-10-31 23:00 UTC (monthly)"></span><span class="br-dot" data-rule="monthly" style="left:89.6%" title="2026-09-30 23:00 UTC (monthly)"></span><span class="br-dot" data-rule="monthly" style="left:95.4%" title="2026-08-31 23:00 UTC (monthly)"></span><span class="br-dot" data-rule="monthly" style="left:100%" title="2026-07-31 23:00 UTC (monthly)"></span></div><div class="br-axis"><span>Now</span><span id="br-axis-end">-149d</span></div><div class="br-spans" id="br-spans"><div class="br-span"><span>0-48h</span><b>3</b></div><div class="br-span"><span>2-30d</span><b>10</b></div><div class="br-span"><span>1-12m</span><b>4</b></div><div class="br-span"><span>1y+</span><b>0</b></div></div></div><p class="br-mode-note" id="br-mode-note">Mode: PBS sequential claiming (each snapshot is assigned to one rule).</p><div id="br-tabs" class="br-tabs" role="tablist" aria-label="Output tabs"><button type="button" class="br-tab" role="tab" data-tab="config" aria-selected="true">Config / CLI</button><button type="button" class="br-tab" role="tab" data-tab="checklist" aria-selected="false">Maintenance</button><button type="button" class="br-tab" role="tab" data-tab="points" aria-selected="false">Recovery points</button></div><div id="br-status" role="status" aria-live="polite" class="tc-status-warning"><p>PBS Prune only removes snapshot references. Disk space is freed after Garbage Collection runs (and avoid mounting with noatime).</p><p>Estimated repo size is 3x or more of the base dataset. Review daily change rate or retention depth.</p></div><pre tabindex="0" aria-label="Generated configuration"><code id="br-output"><span class="tc-line"># Create a Prune Job in Proxmox Backup Server (Calendar Events, not cron)</span>
+<span class="tc-line">proxmox-backup-manager prune-job create prune-main \</span>
+<span class="tc-line">  --store lenovo \</span>
+<span class="tc-line">  --schedule &quot;02:00&quot; \</span>
+<span class="tc-line">  --keep-daily 7 \</span>
+<span class="tc-line">  --keep-weekly 4 \</span>
+<span class="tc-line">  --keep-monthly 6</span>
+<span class="tc-line"></span>
+<span class="tc-line"># Remember Garbage Collection (removes unreferenced chunks): sun 03:00</span>
+<span class="tc-line">proxmox-backup-manager datastore update lenovo --gc-schedule &quot;sun 03:00&quot;</span>
+<span class="tc-line"></span>
+<span class="tc-line"># List configured prune jobs</span>
+<span class="tc-line">proxmox-backup-manager prune-job list</span>
+</code></pre><p class="tc-local">Calculated right in your browser; nothing is sent to a server.</p></section></div><section class="tool-about" aria-labelledby="tool-about-title" data-astro-cid-6hnvvix3><h2 id="tool-about-title" data-astro-cid-6hnvvix3>How to use it</h2><p data-astro-cid-6hnvvix3>Pick a backup system (Proxmox Backup Server, Sanoid on ZFS, Restic / Zerobyte or BorgBackup) or load one of the quick presets. The simulator computes the exact set of kept recovery points, plots them on a log-scaled timeline and estimates disk usage based on daily change rate and deduplication.</p><p data-astro-cid-6hnvvix3>The engine matches each tool: <b>PBS</b> claims snapshots sequentially (each snapshot belongs to one bucket), while <b>Restic</b>, <b>Borg</b> and <b>Sanoid</b> take the union of calendar buckets (one snapshot can satisfy both <code>daily</code> and <code>weekly</code>). The same numbers can therefore keep a different total count.</p><p data-astro-cid-6hnvvix3>The <b>Config / CLI</b> tab outputs a ready-made command or <code>sanoid.conf</code>, <b>Maintenance</b> lists the safe cleanup and verify order, and <b>Recovery points</b> exports a summary with UTC dates.</p><h2 data-astro-cid-6hnvvix3>Questions and answers</h2><h3 data-astro-cid-6hnvvix3>Why does PBS Prune not free disk space immediately?</h3><p data-astro-cid-6hnvvix3>Prune only removes index references to expired snapshots. Actual chunk files are deleted later by <b>Garbage Collection</b>. Never mount a PBS datastore with <code>noatime</code>, because phase 1 of GC relies on access time updates to mark live chunks.</p><h3 data-astro-cid-6hnvvix3>How does PBS retention differ from Restic and Borg?</h3><p data-astro-cid-6hnvvix3>PBS claims snapshots sequentially across <code>keep-last</code>, <code>keep-hourly</code>, <code>keep-daily</code> and so on. Restic and Borg evaluate each calendar bucket independently and take their union, so a single snapshot often satisfies multiple rules and total kept points are lower.</p><h3 data-astro-cid-6hnvvix3>Do ZFS snapshots from Sanoid replace real backups?</h3><p data-astro-cid-6hnvvix3>No. Snapshots protect against accidental deletion, bad updates and ransomware, but they live on the same disks and pool. If the pool fails, snapshots vanish with it. Pair Sanoid with off-host replication (Syncoid) or backups (PBS, Restic).</p><h3 data-astro-cid-6hnvvix3>Does keep-hourly help with a daily backup schedule?</h3><p data-astro-cid-6hnvvix3>With one backup per day, there is only one candidate per calendar day, so <code>keep-hourly</code> behaves like extra daily copies instead of hourly restore points. Use it only when jobs run hourly or every few hours.</p><h3 data-astro-cid-6hnvvix3>Why does the estimate add +25% headroom?</h3><p data-astro-cid-6hnvvix3>ZFS pools should generally stay below ~80% full to avoid fragmentation and write slowdowns. PBS and Restic also benefit from free space during Garbage Collection and <code>prune</code> runs.</p><h3 data-astro-cid-6hnvvix3>How do I apply these numbers in Zerobyte?</h3><p data-astro-cid-6hnvvix3>Zerobyte runs on top of Restic. Select <b>Restic / Zerobyte</b> and open the <b>Maintenance</b> tab to see the exact Keep Last / Hourly / Daily / Weekly / Monthly / Yearly values for the Zerobyte Backups form, plus the equivalent <code>restic forget</code> CLI command.</p></section><section class="tc-guides br-guides" aria-labelledby="br-guides-title"><h2 id="br-guides-title">Related guides</h2><ul><li><a href="/en/posts/proxmox-backup-server-4-2-installation-guide/">Proxmox Backup Server 4.2</a><span>Hot and archive datastores, Prune, GC, Verify and Sync Jobs.</span></li><li><a href="/en/posts/zerobyte/">Zerobyte (Restic Web UI)</a><span>Automated encrypted backups built on Restic.</span></li><li><a href="/en/posts/fedora-server-sanoid-zfs-snapshots/">Automated ZFS snapshots with Sanoid</a><span>sanoid.conf retention policy, systemd timers and Syncoid.</span></li><li><a href="/en/posts/duplicati/">Duplicati for homelab backups</a><span>Comparing approaches and configuring encrypted backups.</span></li></ul></section></div><script type="module" src="/_astro/BackupTool.astro_astro_type_script_index_0_lang.CUPh0rIw.js"></script></main><footer class="phl-footer"><div class="phl-footer-inner"><nav class="phl-footer-nav" aria-label="Footer menu"><ul><li><a href="/en/tools/traefik-compose/">Docker Compose generator</a></li><li><a href="/en/tools/compose-quadlet/">Compose to Podman Quadlet</a></li><li><a href="/en/tools/proxmox-quorum/">Proxmox quorum</a></li><li><a href="/en/tools/opnsense-vlan-planner/">VLAN planner</a></li><li><a href="/en/tools/rackplan/">Rack planner</a></li><li><a href="/en/tools/authentik-sso/">Authentik configurator</a></li><li><a href="/en/tools/backup-retention/">Backup retention</a></li><li><a href="/en/tools/docker-subnets/">Docker subnets</a></li><li><a href="/en/tools/traefik-middlewares/">Traefik Middlewares</a></li><li><a href="/en/tools/homelab-power/">Power &amp; UPS calculator</a></li><li><a href="/en/tools/zfs-calculator/">ZFS pool calculator</a></li><li><a href="/en/privacy/">Privacy policy</a></li></ul></nav><ul class="phl-social-links phl-footer-social" aria-label="Social links"><li><a href="https://www.youtube.com/@prohomelab" rel="me noopener noreferrer" target="_blank" aria-label="YouTube" title="YouTube" style="--phl-brand-l:#ff0000;--phl-brand-d:#ff0000" data-phl-brand><svg xmlns="http://www.w3.org/2000/svg" width="1em" height="1em" viewBox="0 0 24 24" class="phl-icon" aria-hidden="true" focusable="false"><path fill="currentColor" d="M23.498 6.186a3.02 3.02 0 0 0-2.122-2.136C19.505 3.545 12 3.545 12 3.545s-7.505 0-9.377.505A3.02 3.02 0 0 0 .502 6.186C0 8.07 0 12 0 12s0 3.93.502 5.814a3.02 3.02 0 0 0 2.122 2.136c1.871.505 9.376.505 9.376.505s7.505 0 9.377-.505a3.02 3.02 0 0 0 2.122-2.136C24 15.93 24 12 24 12s0-3.93-.502-5.814M9.545 15.568V8.432L15.818 12z"/></svg></a></li><li><a href="https://github.com/stilicho2011/ubuntu_rep" rel="me noopener noreferrer" target="_blank" aria-label="GitHub" title="GitHub" style="--phl-brand-l:#181717" data-phl-brand><svg xmlns="http://www.w3.org/2000/svg" width="1em" height="1em" viewBox="0 0 24 24" class="phl-icon" aria-hidden="true" focusable="false"><path fill="currentColor" d="M12 .297c-6.63 0-12 5.373-12 12c0 5.303 3.438 9.8 8.205 11.385c.6.113.82-.258.82-.577c0-.285-.01-1.04-.015-2.04c-3.338.724-4.042-1.61-4.042-1.61C4.422 18.07 3.633 17.7 3.633 17.7c-1.087-.744.084-.729.084-.729c1.205.084 1.838 1.236 1.838 1.236c1.07 1.835 2.809 1.305 3.495.998c.108-.776.417-1.305.76-1.605c-2.665-.3-5.466-1.332-5.466-5.93c0-1.31.465-2.38 1.235-3.22c-.135-.303-.54-1.523.105-3.176c0 0 1.005-.322 3.3 1.23c.96-.267 1.98-.399 3-.405c1.02.006 2.04.138 3 .405c2.28-1.552 3.285-1.23 3.285-1.23c.645 1.653.24 2.873.12 3.176c.765.84 1.23 1.91 1.23 3.22c0 4.61-2.805 5.625-5.475 5.92c.42.36.81 1.096.81 2.22c0 1.606-.015 2.896-.015 3.286c0 .315.21.69.825.57C20.565 22.092 24 17.592 24 12.297c0-6.627-5.373-12-12-12"/></svg></a></li><li><a href="https://t.me/stilicho2011_videos" rel="me noopener noreferrer" target="_blank" aria-label="Telegram" title="Telegram" style="--phl-brand-l:#1991cd;--phl-brand-d:#26a5e4" data-phl-brand><svg xmlns="http://www.w3.org/2000/svg" width="1em" height="1em" viewBox="0 0 24 24" class="phl-icon" aria-hidden="true" focusable="false"><path fill="currentColor" d="M11.944 0A12 12 0 0 0 0 12a12 12 0 0 0 12 12a12 12 0 0 0 12-12A12 12 0 0 0 12 0zm4.962 7.224c.1-.002.321.023.465.14a.5.5 0 0 1 .171.325c.016.093.036.306.02.472c-.18 1.898-.962 6.502-1.36 8.627c-.168.9-.499 1.201-.82 1.23c-.696.065-1.225-.46-1.9-.902c-1.056-.693-1.653-1.124-2.678-1.8c-1.185-.78-.417-1.21.258-1.91c.177-.184 3.247-2.977 3.307-3.23c.007-.032.014-.15-.056-.212s-.174-.041-.249-.024q-.159.037-5.061 3.345q-.72.495-1.302.48c-.428-.008-1.252-.241-1.865-.44c-.752-.245-1.349-.374-1.297-.789q.04-.324.893-.663q5.247-2.286 6.998-3.014c3.332-1.386 4.025-1.627 4.476-1.635"/></svg></a></li><li><a href="https://boosty.to/stilicho2011" rel="me noopener noreferrer" target="_blank" aria-label="Boosty" title="Boosty" style="--phl-brand-l:#f05822;--phl-brand-d:#f15f2c" data-phl-brand><svg xmlns="http://www.w3.org/2000/svg" width="1em" height="1em" viewBox="0 0 24 24" class="phl-icon" aria-hidden="true" focusable="false"><path fill="currentColor" d="M2.661 14.337L6.801 0h6.362L11.88 4.444l-.038.077l-3.378 11.733h3.15q-1.982 4.934-3.086 7.733c-5.816-.063-7.442-4.228-6.02-9.155M8.554 24l7.67-11.035h-3.25l2.83-7.073c4.852.508 7.137 4.33 5.791 8.952C20.16 19.81 14.344 24 8.68 24h-.127z"/></svg></a></li></ul><div class="phl-footer-meta"><p><span>© 2025-2026 Stilicho2011. All Rights Reserved.</span><span class="phl-footer-credit">Theme: <a href="https://prohomelab.com">ProHomeLab</a></span><button type="button" class="phl-consent-open" data-phl-consent-open hidden>Analytics settings</button></p><div class="phl-footer-tools"><a class="phl-to-top" href="#top"><svg xmlns="http://www.w3.org/2000/svg" width="1em" height="1em" viewBox="0 0 24 24" class="phl-icon" aria-hidden="true" focusable="false"><path fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="m5 12l7-7l7 7m-7 7V5"/></svg>Back to top</a></div></div></div></footer><div class="phl-consent" data-phl-consent data-mode="opt-in" role="region" aria-label="Analytics" hidden><p><span data-phl-consent-text>Allow anonymous visit statistics?</span> <a href="/en/privacy/" data-phl-consent-policy>Details</a></p><div class="phl-consent-actions"><button type="button" data-phl-consent-choice="granted">Accept</button><button type="button" data-phl-consent-choice="denied">Decline</button></div></div><script>(function(){const TEXTS = {"ru":{"lang":"ru","label":"Аналитика","text":"Разрешить обезличенную статистику посещений?","policy":"Подробнее","href":"/privacy/","granted":"Разрешить","denied":"Отказаться","seen":"Понятно"},"en":{"lang":"en","label":"Analytics","text":"Allow anonymous visit statistics?","policy":"Details","href":"/en/privacy/","granted":"Accept","denied":"Decline","seen":"OK"}};
+const PAGE = "en";
+
+      (() => {
+        const box = document.querySelector('[data-phl-consent]');
+        if (!box) return;
+        const key = 'phl-consent';
+        let saved = null;
+        try { saved = localStorage.getItem(key); } catch (e) {}
+        const texts = TEXTS;
+        const reader = window.__phlReaderLocale && window.__phlReaderLocale();
+        const tx = reader && reader !== PAGE && texts[reader];
+        if (tx) {
+          box.lang = tx.lang;
+          box.setAttribute('aria-label', tx.label);
+          box.querySelector('[data-phl-consent-text]').textContent = tx.text;
+          const pol = box.querySelector('[data-phl-consent-policy]');
+          if (pol && tx.href) { pol.textContent = tx.policy; pol.href = tx.href; }
+          box.querySelectorAll('[data-phl-consent-choice]').forEach((b) => { b.textContent = tx[b.dataset.phlConsentChoice] || b.textContent; });
+        }
+        const show = () => { box.hidden = false; };
+        if (!saved) show();
+        box.addEventListener('click', (e) => {
+          const b = e.target.closest('[data-phl-consent-choice]');
+          if (!b) return;
+          const value = b.dataset.phlConsentChoice;
+          try { localStorage.setItem(key, value); } catch (e) {}
+          box.hidden = true;
+          if (value === 'granted' && window.__phlAnalytics) window.__phlAnalytics();
+          // Declining after accepting: counters already loaded on this page stop with the next page.
+        });
+        document.querySelectorAll('[data-phl-consent-open]').forEach((el) => {
+          el.hidden = false;
+          el.addEventListener('click', (e) => { e.preventDefault(); show(); box.querySelector('button')?.focus(); });
+        });
+      })();
+    })();</script></body></html>

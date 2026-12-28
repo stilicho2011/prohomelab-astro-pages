@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<rss version="2.0" xmlns:atom="http://www.w3.org/2005/Atom"><channel>
+  <title>Docker UI Panels | ProHomeLab</title>
+  <link>https://prohomelab.com/en/series/docker-ui-panels/</link>
+  <atom:link href="https://prohomelab.com/en/series/docker-ui-panels/index.xml" rel="self" type="application/rss+xml"/>
+  <description>ProHomeLab guides to Docker management panels</description>
+  <language>en</language>
+  <item>
+      <title>Dockhand, Arcane, and Komodo - Comparing Docker Web UIs in 2026</title>
+      <link>https://prohomelab.com/en/posts/dockhand-vs-arcane-vs-komodo/</link><guid>https://prohomelab.com/en/posts/dockhand-vs-arcane-vs-komodo/</guid>
+      <pubDate>Fri, 06 Nov 2026 00:00:00 GMT</pubDate>
+      <description>Comparing Dockhand, Arcane, and Komodo on licensing, GitOps, RBAC, multi-host support, vulnerability scanning, and backups - to help you pick a Portainer replacement for your homelab.</description>
+    </item>
+<item>
+      <title>Arcane Docker Manager - Compose Setup, Port and First Login</title>
+      <link>https://prohomelab.com/en/posts/arcane-docker-manager/</link><guid>https://prohomelab.com/en/posts/arcane-docker-manager/</guid>
+      <pubDate>Sat, 22 Aug 2026 00:00:00 GMT</pubDate>
+      <description>Install Arcane with Docker Compose, find the initial admin password, connect existing stacks and set up Traefik. Arcane listens on port 3552 by default.</description>
+    </item>
+<item>
+      <title>Portainer to Komodo Migration - Full Setup Walkthrough</title>
+      <link>https://prohomelab.com/en/posts/portainer-to-komodo/</link><guid>https://prohomelab.com/en/posts/portainer-to-komodo/</guid>
+      <pubDate>Tue, 11 Aug 2026 00:00:00 GMT</pubDate>
+      <description>Switching from Portainer to Komodo: Docker Compose, MongoDB, bind mounts, Authentik OIDC login, and managing multiple hosts with Periphery agents.</description>
+    </item>
+<item>
+      <title>Dockhand - A Web UI for Docker with Traefik Integration</title>
+      <link>https://prohomelab.com/en/posts/dockhand-docker-web-ui/</link><guid>https://prohomelab.com/en/posts/dockhand-docker-web-ui/</guid>
+      <pubDate>Sat, 30 May 2026 00:00:00 GMT</pubDate>
+      <description>Setting up Dockhand - a lightweight web UI for managing Docker containers with native Traefik integration. For homelab and production. With video.</description>
+    </item>
+</channel></rss>

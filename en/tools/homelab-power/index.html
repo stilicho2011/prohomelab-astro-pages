@@ -1,0 +1,347 @@
+<!DOCTYPE html><html lang="en" dir="ltr" data-scheme="prohomelab" data-theme="light" data-mode="system" data-default-mode="system" data-mode-switch="1" data-fluid="1" data-social-colors="hover" style="--phl-content-width: 48rem"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><script>(function(){const cur = "en";
+const alts = {"ru":"/tools/homelab-power/"};
+
+      try {
+        const p = localStorage.getItem('phl-lang');
+        if (p && p !== cur && alts[p]) location.replace(alts[p] + location.hash);
+      } catch (e) {}
+    })();</script><title>Homelab Power Cost and UPS Runtime Calculator | ProHomeLab</title><meta name="description" content="Estimate homelab electricity usage, monthly and yearly cost, heat output (BTU/h), and AGM/VRLA UPS battery runtime (Peukert model) with a NUT config template. Runs in your browser."><link rel="canonical" href="https://prohomelab.com/en/tools/homelab-power/"><link rel="alternate" hreflang="en" href="https://prohomelab.com/en/tools/homelab-power/"><link rel="alternate" hreflang="ru" href="https://prohomelab.com/tools/homelab-power/"><link rel="alternate" hreflang="x-default" href="https://prohomelab.com/en/tools/homelab-power/"><link rel="icon" href="/favicon.ico" sizes="any"><link rel="icon" href="/favicon-32x32.png" type="image/png" sizes="32x32"><link rel="icon" href="/favicon-16x16.png" type="image/png" sizes="16x16"><link rel="apple-touch-icon" href="/apple-touch-icon.png" sizes="180x180"><link rel="manifest" href="/site.webmanifest"><meta property="og:site_name" content="ProHomeLab"><meta property="og:title" content="Homelab Power Cost and UPS Runtime Calculator"><meta property="og:description" content="Estimate homelab electricity usage, monthly and yearly cost, heat output (BTU/h), and AGM/VRLA UPS battery runtime (Peukert model) with a NUT config template. Runs in your browser."><meta property="og:type" content="website"><meta property="og:url" content="https://prohomelab.com/en/tools/homelab-power/"><meta property="og:locale" content="en"><meta property="og:image" content="https://prohomelab.com/images/og-default.png"><meta name="twitter:card" content="summary_large_image"><meta name="yandex-verification" content="103870927"><link rel="alternate" type="application/rss+xml" title="ProHomeLab" href="https://prohomelab.com/en/index.xml"><script type="application/ld+json">{"@context":"https://schema.org","@type":"WebApplication","name":"Homelab Power Cost and UPS Runtime Calculator","description":"Estimate homelab electricity usage, monthly and yearly cost, heat output (BTU/h), and AGM/VRLA UPS battery runtime (Peukert model) with a NUT config template. Runs in your browser.","url":"https://prohomelab.com/en/tools/homelab-power/","inLanguage":"en","applicationCategory":"UtilitiesApplication","operatingSystem":"Any","browserRequirements":"Requires JavaScript","isAccessibleForFree":true,"offers":{"@type":"Offer","price":"0","priceCurrency":"USD"},"author":{"@type":"Person","name":"Stilicho2011","url":"https://prohomelab.com/en/"}}</script><script type="application/ld+json">{"@context":"https://schema.org","@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"Home","item":"https://prohomelab.com/en/"},{"@type":"ListItem","position":2,"name":"Tools","item":"https://prohomelab.com/en/tools/"},{"@type":"ListItem","position":3,"name":"Homelab Power Cost and UPS Runtime Calculator","item":"https://prohomelab.com/en/tools/homelab-power/"}]}</script><script type="application/ld+json">{"@context":"https://schema.org","@type":"FAQPage","mainEntity":[{"@type":"Question","name":"What is the difference between VA and Watts on a UPS?","acceptedAnswer":{"@type":"Answer","text":"VA (volt-amps) is apparent power, while W (watts) is the real active load the UPS can carry. Entry-level homelab units often have a power factor around 0.6 (e.g. 800 VA = 480 W), while higher-end models reach 0.9. Always size against watts."}},{"@type":"Question","name":"Why is real UPS runtime lower than (12V * Ah) / W?","acceptedAnswer":{"@type":"Answer","text":"The naive formula ignores inverter losses (~85% efficiency), low-battery cutoff (~85% usable DoD), battery aging and Peukert's effect: lead-acid batteries deliver less usable capacity at higher discharge currents than their 20-hour nominal rating."}},{"@type":"Question","name":"Why keep UPS load below 80%?","acceptedAnswer":{"@type":"Answer","text":"HDD spin-up, CPU bursts and aging batteries can push brief draw well above steady idle levels. Leaving at least 20% headroom avoids tripping overload protection right when power fails."}},{"@type":"Question","name":"How do I gracefully shut down Proxmox or a NAS with NUT?","acceptedAnswer":{"@type":"Answer","text":"Use the NUT (upsmon) tab as a template for upsmon.conf and upssched.conf. Using START-TIMER shutdown-timer rides through brief power flickers and initiates clean shutdown only when the outage lasts longer than the safe wait window."}},{"@type":"Question","name":"Why should I avoid adding CPU TDP ratings for electricity costs?","acceptedAnswer":{"@type":"Answer","text":"TDP describes sustained peak thermal output, while homelab servers spend most of the day near idle. Use average wall draw (from specs or a meter) for realistic monthly kWh estimates."}},{"@type":"Question","name":"Why show heat output in BTU/h?","acceptedAnswer":{"@type":"Answer","text":"Almost all electrical draw turns into heat (1 W ≈ 3.41 BTU/h). That number helps evaluate whether a closet or 10-inch rack needs active ventilation."}}]}</script><script>
+      // Light or dark before first paint, so a dark page never flashes white.
+      // data-mode is the choice (system, light, dark), data-theme the result (light or dark).
+      (() => {
+        const d = document.documentElement;
+        const media = matchMedia('(prefers-color-scheme: dark)');
+        let mode = d.dataset.defaultMode || 'system';
+        if (d.dataset.modeSwitch) {
+          try {
+            const saved = localStorage.getItem('phl-theme');
+            if (saved === 'system' || saved === 'light' || saved === 'dark') mode = saved;
+          } catch (e) {}
+        }
+        const apply = () => {
+          d.dataset.mode = mode;
+          d.dataset.theme = mode === 'system' ? (media.matches ? 'dark' : 'light') : mode;
+        };
+        apply();
+        media.addEventListener('change', () => mode === 'system' && apply());
+        window.__phlSetMode = (next) => {
+          mode = next;
+          try {
+            localStorage.setItem('phl-theme', next);
+          } catch (e) {}
+          apply();
+        };
+      })();
+    </script><style>:root:root{--phl-font-body:-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif, 'Apple Color Emoji', 'Segoe UI Emoji', 'Segoe UI Symbol';--phl-font-heading:-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif, 'Apple Color Emoji', 'Segoe UI Emoji', 'Segoe UI Symbol';--phl-font-mono:'SF Mono', SFMono-Regular, Consolas, 'Liberation Mono', Menlo, Courier, monospace}</style><script>(function(){const ym = {"id":"103870927","webvisor":true,"clickmap":true,"trackLinks":true,"accurateTrackBounce":true,"ecommerce":"dataLayer"};
+const ga = {"id":"G-VRHQGK81S9"};
+const umami = {"src":"https://stats.prohomelab.com/script.js","websiteId":"31518a04-7f00-4d16-99f3-759c057c7bf2","recorder":true,"recorderSrc":"https://stats.prohomelab.com/recorder.js"};
+const consent = "opt-in";
+
+      (() => {
+        let started = false;
+        const add = (src, attrs = {}) => {
+          const s = document.createElement('script');
+          s.async = true;
+          s.src = src;
+          for (const [k, v] of Object.entries(attrs)) s.setAttribute(k, v);
+          document.head.appendChild(s);
+        };
+        window.__phlAnalytics = () => {
+          if (started) return;
+          started = true;
+          if (ym) {
+            window.ym = window.ym || function () { (window.ym.a = window.ym.a || []).push(arguments); };
+            window.ym.l = Date.now();
+            add(`https://mc.yandex.ru/metrika/tag.js?id=${ym.id}`);
+            const opts = { ssr: true, webvisor: ym.webvisor, clickmap: ym.clickmap, accurateTrackBounce: ym.accurateTrackBounce, trackLinks: ym.trackLinks };
+            if (ym.ecommerce) opts.ecommerce = ym.ecommerce;
+            window.ym(Number(ym.id), 'init', opts);
+          }
+          if (ga) {
+            window.dataLayer = window.dataLayer || [];
+            window.gtag = function () { window.dataLayer.push(arguments); };
+            window.gtag('js', new Date());
+            window.gtag('config', ga.id);
+            add(`https://www.googletagmanager.com/gtag/js?id=${ga.id}`);
+          }
+          if (umami) {
+            const attrs = { 'data-website-id': umami.websiteId };
+            if (umami.domains) attrs['data-domains'] = umami.domains;
+            add(umami.src, { ...attrs, defer: '' });
+            if (umami.recorder) add(umami.recorderSrc, { ...attrs, defer: '' });
+          }
+        };
+        let choice = null;
+        try { choice = localStorage.getItem('phl-consent'); } catch (e) {}
+        if (consent !== 'opt-in' || choice === 'granted') window.__phlAnalytics();
+      })();
+    })();</script><style>.tool-about[data-astro-cid-6hnvvix3]{max-width:46rem;color:var(--phl-text);margin:2rem 0 0;font-size:.9375rem;line-height:1.6}.tool-about[data-astro-cid-6hnvvix3] h2[data-astro-cid-6hnvvix3]{font-family:var(--phl-font-heading);margin:1.75rem 0 .5rem;font-size:1.2rem;line-height:1.3}.tool-about[data-astro-cid-6hnvvix3] h2[data-astro-cid-6hnvvix3]:first-child{margin-top:0}.tool-about[data-astro-cid-6hnvvix3] h3[data-astro-cid-6hnvvix3]{font-family:var(--phl-font-heading);margin:1.1rem 0 .3rem;font-size:1rem;line-height:1.35}.tool-about[data-astro-cid-6hnvvix3] p[data-astro-cid-6hnvvix3]{margin:0 0 .6rem}.tool-about[data-astro-cid-6hnvvix3] code{font-family:var(--phl-font-mono);overflow-wrap:anywhere;padding:0;font-size:.88em;display:inline}
+</style><link rel="stylesheet" href="/_astro/Base.QrEVh6GL.css"><link rel="stylesheet" href="/_astro/traefik-compose.B1A2l_b8.css"><style>.hp-presets{flex-wrap:wrap;gap:.4rem;padding:.85rem 1rem 0;display:flex}.hp-preset{border:1px solid var(--phl-line);border-radius:var(--phl-radius);background:var(--tc-field);min-height:36px;color:var(--phl-muted);cursor:pointer;padding:.3rem .65rem;font-size:.8125rem;font-weight:500}.hp-preset:hover{border-color:var(--phl-accent);color:var(--phl-text)}.hp .hp-preset[aria-pressed=true]{background:var(--phl-surface);border-color:var(--phl-accent);color:var(--phl-heading)}@media (pointer:coarse){.hp-preset{min-height:44px}}.hp-devices{border:0;gap:.6rem;min-inline-size:0;margin:0;padding:0;display:grid}.hp-devices legend{margin-bottom:.15rem;padding:0;font-size:.9rem;font-weight:600}.hp-devices>.tc-btn{justify-self:start}#hp-devices{gap:.65rem;display:grid}.hp-device{border-bottom:1px dashed var(--phl-line);grid-template-columns:repeat(3,minmax(0,1fr)) auto;align-items:end;gap:.45rem;padding-bottom:.65rem;display:grid}.hp-device>label:first-child{grid-column:1/-1}.hp-device>.hp-ups-check{grid-column:1/4}@media (width>=640px){.hp-device{border-bottom:0;grid-template-columns:minmax(0,1.8fr) 3.8rem 4.5rem 4.5rem auto auto;padding-bottom:0}.hp-device>label:first-child,.hp-device>.hp-ups-check{grid-column:auto}}.hp-kpis{border-bottom:1px solid var(--phl-line);background:var(--phl-surface);grid-template-columns:repeat(2,minmax(0,1fr));gap:.5rem;padding:.85rem 1rem;display:grid}@media (width>=560px){.hp-kpis{grid-template-columns:repeat(4,minmax(0,1fr))}}.hp-kpi{border:1px solid var(--phl-line);border-radius:var(--phl-radius);background:var(--tc-field);padding:.55rem .65rem}.hp-kpi span{color:var(--phl-muted);font-size:.75rem;line-height:1.25;display:block}.hp-kpi strong{font:600 1.02rem/1.2 var(--phl-font-mono);color:var(--phl-heading);font-variant-numeric:tabular-nums;margin-top:.2rem;display:block}.hp-kpi small{color:var(--phl-muted);margin-top:.15rem;font-size:.72rem;display:block}.hp-bar-wrap{border-bottom:1px solid var(--phl-line);background:var(--phl-surface);padding:.65rem 1rem}.hp-bar-head{color:var(--phl-muted);justify-content:space-between;margin-bottom:.35rem;font-size:.78rem;display:flex}.hp-bar-head b{font-family:var(--phl-font-mono);color:var(--phl-heading)}.hp-bar-track{border:1px solid var(--phl-line);background:var(--tc-field);border-radius:999px;height:12px;overflow:hidden}.hp-bar-fill{background:var(--tc-ok);border-radius:999px;height:100%;transition:width .16s}.hp-bar-fill[data-state=warn]{background:#f0a332}.hp-bar-fill[data-state=error]{background:var(--tc-error)}.hp-tabs{border-bottom:1px solid var(--phl-line);background:var(--phl-surface);flex-wrap:wrap;gap:.25rem;padding:.5rem 1rem 0;display:flex}.hp-tab{border-radius:var(--phl-radius) var(--phl-radius) 0 0;min-height:38px;color:var(--phl-muted);cursor:pointer;background:0 0;border:1px solid #0000;border-bottom:0;margin-bottom:-1px;padding:.35rem .75rem;font-size:.84rem;font-weight:500}.hp-tab:hover{color:var(--phl-text)}.hp .hp-tab[aria-selected=true]{background:var(--tc-code-bg);border-color:var(--phl-line);border-bottom:1px solid var(--tc-code-bg);color:var(--phl-heading);font-weight:600}@media (pointer:coarse){.hp-tab{min-height:44px}}.hp [hidden]{display:none!important}@media (width>=560px){.tc-guides.hp-guides ul{grid-template-columns:repeat(2,minmax(0,1fr))}}@media (width>=960px){.tc-guides.hp-guides ul{grid-template-columns:repeat(4,minmax(0,1fr))}}@media (prefers-reduced-motion:reduce){.hp-bar-fill{transition:none}}
+</style></head><body id="top"><template id="phl-lang-ru"><div class="phl-langbar" lang="ru" role="region" aria-label="Эта страница есть на русском"><div class="phl-langbar-inner"><p>Эта страница есть на русском</p><div class="phl-langbar-actions"><a href="/tools/homelab-power/" hreflang="ru" data-phl-lang="ru">Читать на русском</a><button type="button" data-phl-lang-stay>Остаться</button></div></div></div></template><script>(function(){const data = {"cur":"en","alts":{"ru":"/tools/homelab-power/"},"match":{"ru":["ru","uk","be","kk"],"en":["en"]},"byLang":{"ru":"ru","en":"en"},"fallback":"en"};
+
+        (() => {
+          const store = (v) => { try { localStorage.setItem('phl-lang', v); } catch (e) {} };
+          // An explicit choice anywhere (language switcher, the bar) is remembered.
+          document.addEventListener('click', (e) => {
+            const go = e.target.closest('[data-phl-lang]');
+            if (go) return store(go.dataset.phlLang);
+            const link = e.target.closest('a[hreflang]');
+            const key = link && data.byLang[link.getAttribute('hreflang').toLowerCase()];
+            if (key) return store(key);
+            const stay = e.target.closest('[data-phl-lang-stay]');
+            if (stay) { store(data.cur); stay.closest('.phl-langbar')?.remove(); }
+          });
+          let saved = null;
+          try { saved = localStorage.getItem('phl-lang'); } catch (e) {}
+          const list = (navigator.languages && navigator.languages.length ? navigator.languages : [navigator.language || ''])
+            .map((l) => String(l).toLowerCase().split('-')[0]);
+          const fits = (key, code) => (data.match[key] || []).includes(code);
+          // The language this reader reads, for other parts of the page (the analytics banner):
+          // the stored choice, else the page language if the browser fits it, else the first
+          // locale the browser fits, else the fallback, else the page language.
+          window.__phlReaderLocale = () => {
+            if (saved && data.match[saved]) return saved;
+            if (list.some((code) => fits(data.cur, code))) return data.cur;
+            for (const code of list) {
+              const key = Object.keys(data.match).find((k) => fits(k, code));
+              if (key) return key;
+            }
+            return data.fallback || data.cur;
+          };
+          if (saved || !Object.keys(data.alts).length) return;
+          if (list.some((code) => fits(data.cur, code))) return;
+          let target = null;
+          for (const code of list) {
+            target = Object.keys(data.alts).find((key) => fits(key, code)) || null;
+            if (target) break;
+          }
+          if (!target && data.fallback && data.fallback !== data.cur && data.alts[data.fallback]) target = data.fallback;
+          const tpl = target && document.getElementById('phl-lang-' + target);
+          if (tpl) document.body.prepend(tpl.content.cloneNode(true));
+        })();
+      })();</script><a class="phl-skip" href="#phl-content">Skip to content</a><header class="phl-header phl-header-sticky"><div class="phl-header-inner"><a class="phl-brand" href="/en/"><img class="phl-logo phl-logo-light" src="/prohomelab-mark.svg" alt><span class="phl-brand-name">ProHomeLab</span><span class="phl-brand-point" aria-hidden="true"></span></a><nav class="phl-nav" aria-label="Main menu"><ul class="phl-nav-list"><li><a href="/en/blog/">All Articles</a></li><li><details class="phl-dropdown" data-phl-dropdown><summary>Topics<svg xmlns="http://www.w3.org/2000/svg" width="1em" height="1em" viewBox="0 0 24 24" class="phl-icon phl-chevron" aria-hidden="true" focusable="false"><path fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="m6 9l6 6l6-6"/></svg></summary><ul class="phl-dropdown-panel"><li><a href="/en/posts/">Topics</a></li><li><a href="/en/posts/authentik/">Authentik</a></li><li><a href="/en/posts/backup/">Backup</a></li><li><a href="/en/posts/crowdsec/">Crowdsec</a></li><li><a href="/en/posts/docker-ui/">Docker UI</a></li><li><a href="/en/posts/hardware/">Hardware</a></li><li><a href="/en/posts/media-servers/">Media Servers</a></li><li><a href="/en/posts/network/">Network</a></li><li><a href="/en/posts/nextcloud/">Nextcloud</a></li><li><a href="/en/posts/opnsense/">OPNsense</a></li><li><a href="/en/posts/pkm/">PKM</a></li><li><a href="/en/posts/podman/">Podman</a></li><li><a href="/en/posts/proxmox/">Proxmox</a></li><li><a href="/en/posts/selfhosting/">Self-hosting</a></li><li><a href="/en/posts/single-sign-on/">Single Sign On</a></li><li><a href="/en/posts/terraform/">Terraform</a></li><li><a href="/en/posts/traefik/">Traefik</a></li></ul></details></li><li><a href="/en/posts/news/">News</a></li><li><a href="/en/categories/">Categories</a></li><li><a href="/en/tools/" aria-current="page">Tools</a></li><li><a href="/en/about/">About</a></li></ul></nav><div class="phl-header-tools phl-has-mobile-menu"><button type="button" class="phl-search-button" data-phl-search-open aria-label="Search" title="Search" hidden><svg xmlns="http://www.w3.org/2000/svg" width="1em" height="1em" viewBox="0 0 24 24" class="phl-icon" aria-hidden="true" focusable="false"><g fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2"><path d="m21 21l-4.34-4.34"/><circle cx="11" cy="11" r="8"/></g></svg></button><dialog class="phl-search" data-phl-search aria-label="Search"><div class="phl-search-box"><div class="phl-search-field"><svg xmlns="http://www.w3.org/2000/svg" width="1em" height="1em" viewBox="0 0 24 24" class="phl-icon" aria-hidden="true" focusable="false"><g fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2"><path d="m21 21l-4.34-4.34"/><circle cx="11" cy="11" r="8"/></g></svg><input type="search" data-phl-search-input placeholder="Search the site" aria-label="Search the site" autocomplete="off" spellcheck="false"><button type="button" class="phl-search-close" data-phl-search-close aria-label="Close"><svg xmlns="http://www.w3.org/2000/svg" width="1em" height="1em" viewBox="0 0 24 24" class="phl-icon" aria-hidden="true" focusable="false"><path fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M18 6L6 18M6 6l12 12"/></svg></button></div><p class="phl-search-status" data-phl-search-status role="status" aria-live="polite"></p><ol class="phl-search-results" data-phl-search-results></ol><button type="button" class="phl-search-more" data-phl-search-more hidden>Show more</button></div></dialog><script>(function(){const options = {"shortcut":true,"pageSize":8,"text":{"noResults":"Nothing found","loading":"Searching","unavailable":"Search works on the built site (astro build)","more":"Show more"}};
+
+  (() => {
+    const open = document.querySelector('[data-phl-search-open]');
+    const dialog = document.querySelector('[data-phl-search]');
+    if (!open || !dialog || typeof dialog.showModal !== 'function') return;
+    const input = dialog.querySelector('[data-phl-search-input]');
+    const list = dialog.querySelector('[data-phl-search-results]');
+    const status = dialog.querySelector('[data-phl-search-status]');
+    const more = dialog.querySelector('[data-phl-search-more]');
+    const t = options.text;
+    let pagefind = null;
+    let failed = false;
+    let results = [];
+    let shown = 0;
+    let query = 0;
+    open.hidden = false;
+
+    const load = async () => {
+      if (pagefind || failed) return pagefind;
+      try {
+        pagefind = await import(/* @vite-ignore */ '/pagefind/pagefind.js');
+        await pagefind.init();
+      } catch (e) {
+        failed = true;
+        pagefind = null;
+      }
+      return pagefind;
+    };
+    const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
+    const render = async () => {
+      const page = results.slice(shown, shown + options.pageSize);
+      const id = query;
+      const data = await Promise.all(page.map((r) => r.data()));
+      if (id !== query) return;
+      for (const d of data) {
+        const li = document.createElement('li');
+        const sub = (d.sub_results || []).filter((x) => x.url !== d.url).slice(0, 2);
+        li.innerHTML =
+          `<a class="phl-search-hit" href="${esc(d.url)}"><span class="phl-search-title">${esc(d.meta?.title || d.url)}</span>` +
+          `<span class="phl-search-excerpt">${d.excerpt || ''}</span></a>` +
+          (sub.length
+            ? `<ul class="phl-search-sub">${sub.map((x) => `<li><a href="${esc(x.url)}">${esc(x.title)}</a></li>`).join('')}</ul>`
+            : '');
+        list.appendChild(li);
+      }
+      shown += page.length;
+      more.hidden = shown >= results.length;
+    };
+    const run = async () => {
+      const term = input.value.trim();
+      const id = ++query;
+      list.innerHTML = '';
+      more.hidden = true;
+      shown = 0;
+      if (!term) { status.textContent = ''; return; }
+      status.textContent = t.loading;
+      const pf = await load();
+      if (id !== query) return;
+      if (!pf) { status.textContent = t.unavailable; return; }
+      const res = await pf.debouncedSearch(term, {}, 200);
+      if (res === null || id !== query) return;
+      results = res.results;
+      status.textContent = results.length ? '' : t.noResults;
+      await render();
+    };
+
+    const show = () => {
+      dialog.showModal();
+      input.focus();
+      input.select();
+      load();
+    };
+    open.addEventListener('click', show);
+    dialog.querySelector('[data-phl-search-close]').addEventListener('click', () => dialog.close());
+    // A click on the backdrop (outside the box) closes the dialog.
+    dialog.addEventListener('click', (e) => { if (e.target === dialog) dialog.close(); });
+    input.addEventListener('input', run);
+    more.addEventListener('click', render);
+    // Enter opens the first result.
+    input.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter') {
+        const first = list.querySelector('a');
+        if (first) { e.preventDefault(); location.href = first.href; }
+      }
+    });
+    if (options.shortcut) {
+      document.addEventListener('keydown', (e) => {
+        if (dialog.open) return;
+        const typing = /^(input|textarea|select)$/i.test(e.target.tagName) || e.target.isContentEditable;
+        if ((e.key === '/' && !typing) || (e.key.toLowerCase() === 'k' && (e.ctrlKey || e.metaKey))) {
+          e.preventDefault();
+          show();
+        }
+      });
+    }
+  })();
+})();</script><ul class="phl-social-links phl-header-social" aria-label="Social links"><li><a href="https://www.youtube.com/@prohomelab" rel="me noopener noreferrer" target="_blank" aria-label="YouTube" title="YouTube" style="--phl-brand-l:#ff0000;--phl-brand-d:#ff0000" data-phl-brand><svg xmlns="http://www.w3.org/2000/svg" width="1em" height="1em" viewBox="0 0 24 24" class="phl-icon" aria-hidden="true" focusable="false"><path fill="currentColor" d="M23.498 6.186a3.02 3.02 0 0 0-2.122-2.136C19.505 3.545 12 3.545 12 3.545s-7.505 0-9.377.505A3.02 3.02 0 0 0 .502 6.186C0 8.07 0 12 0 12s0 3.93.502 5.814a3.02 3.02 0 0 0 2.122 2.136c1.871.505 9.376.505 9.376.505s7.505 0 9.377-.505a3.02 3.02 0 0 0 2.122-2.136C24 15.93 24 12 24 12s0-3.93-.502-5.814M9.545 15.568V8.432L15.818 12z"/></svg></a></li><li><a href="https://github.com/stilicho2011/ubuntu_rep" rel="me noopener noreferrer" target="_blank" aria-label="GitHub" title="GitHub" style="--phl-brand-l:#181717" data-phl-brand><svg xmlns="http://www.w3.org/2000/svg" width="1em" height="1em" viewBox="0 0 24 24" class="phl-icon" aria-hidden="true" focusable="false"><path fill="currentColor" d="M12 .297c-6.63 0-12 5.373-12 12c0 5.303 3.438 9.8 8.205 11.385c.6.113.82-.258.82-.577c0-.285-.01-1.04-.015-2.04c-3.338.724-4.042-1.61-4.042-1.61C4.422 18.07 3.633 17.7 3.633 17.7c-1.087-.744.084-.729.084-.729c1.205.084 1.838 1.236 1.838 1.236c1.07 1.835 2.809 1.305 3.495.998c.108-.776.417-1.305.76-1.605c-2.665-.3-5.466-1.332-5.466-5.93c0-1.31.465-2.38 1.235-3.22c-.135-.303-.54-1.523.105-3.176c0 0 1.005-.322 3.3 1.23c.96-.267 1.98-.399 3-.405c1.02.006 2.04.138 3 .405c2.28-1.552 3.285-1.23 3.285-1.23c.645 1.653.24 2.873.12 3.176c.765.84 1.23 1.91 1.23 3.22c0 4.61-2.805 5.625-5.475 5.92c.42.36.81 1.096.81 2.22c0 1.606-.015 2.896-.015 3.286c0 .315.21.69.825.57C20.565 22.092 24 17.592 24 12.297c0-6.627-5.373-12-12-12"/></svg></a></li><li><a href="https://t.me/stilicho2011_videos" rel="me noopener noreferrer" target="_blank" aria-label="Telegram" title="Telegram" style="--phl-brand-l:#1991cd;--phl-brand-d:#26a5e4" data-phl-brand><svg xmlns="http://www.w3.org/2000/svg" width="1em" height="1em" viewBox="0 0 24 24" class="phl-icon" aria-hidden="true" focusable="false"><path fill="currentColor" d="M11.944 0A12 12 0 0 0 0 12a12 12 0 0 0 12 12a12 12 0 0 0 12-12A12 12 0 0 0 12 0zm4.962 7.224c.1-.002.321.023.465.14a.5.5 0 0 1 .171.325c.016.093.036.306.02.472c-.18 1.898-.962 6.502-1.36 8.627c-.168.9-.499 1.201-.82 1.23c-.696.065-1.225-.46-1.9-.902c-1.056-.693-1.653-1.124-2.678-1.8c-1.185-.78-.417-1.21.258-1.91c.177-.184 3.247-2.977 3.307-3.23c.007-.032.014-.15-.056-.212s-.174-.041-.249-.024q-.159.037-5.061 3.345q-.72.495-1.302.48c-.428-.008-1.252-.241-1.865-.44c-.752-.245-1.349-.374-1.297-.789q.04-.324.893-.663q5.247-2.286 6.998-3.014c3.332-1.386 4.025-1.627 4.476-1.635"/></svg></a></li><li><a href="https://boosty.to/stilicho2011" rel="me noopener noreferrer" target="_blank" aria-label="Boosty" title="Boosty" style="--phl-brand-l:#f05822;--phl-brand-d:#f15f2c" data-phl-brand><svg xmlns="http://www.w3.org/2000/svg" width="1em" height="1em" viewBox="0 0 24 24" class="phl-icon" aria-hidden="true" focusable="false"><path fill="currentColor" d="M2.661 14.337L6.801 0h6.362L11.88 4.444l-.038.077l-3.378 11.733h3.15q-1.982 4.934-3.086 7.733c-5.816-.063-7.442-4.228-6.02-9.155M8.554 24l7.67-11.035h-3.25l2.83-7.073c4.852.508 7.137 4.33 5.791 8.952C20.16 19.81 14.344 24 8.68 24h-.127z"/></svg></a></li></ul><a class="phl-lang-link" href="/tools/homelab-power/" hreflang="ru" lang="ru" title="Language" data-phl-lang="ru">RU</a><button type="button" class="phl-mode-switch" data-phl-mode-switch data-labels="{&quot;system&quot;:&quot;System&quot;,&quot;light&quot;:&quot;Light&quot;,&quot;dark&quot;:&quot;Dark&quot;}" data-title="Color mode" aria-label="Color mode" title="Color mode"><span class="phl-mode-icon" data-for="system"><svg xmlns="http://www.w3.org/2000/svg" width="1em" height="1em" viewBox="0 0 24 24" class="phl-icon" aria-hidden="true" focusable="false"><g fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2"><rect width="20" height="14" x="2" y="3" rx="2"/><path d="M8 21h8m-4-4v4"/></g></svg></span><span class="phl-mode-icon" data-for="light"><svg xmlns="http://www.w3.org/2000/svg" width="1em" height="1em" viewBox="0 0 24 24" class="phl-icon" aria-hidden="true" focusable="false"><g fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M4.93 4.93l1.41 1.41m11.32 11.32l1.41 1.41M2 12h2m16 0h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/></g></svg></span><span class="phl-mode-icon" data-for="dark"><svg xmlns="http://www.w3.org/2000/svg" width="1em" height="1em" viewBox="0 0 24 24" class="phl-icon" aria-hidden="true" focusable="false"><path fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M20.985 12.486a9 9 0 1 1-9.473-9.472c.405-.022.617.46.402.803a6 6 0 0 0 8.268 8.268c.344-.215.825-.004.803.401"/></svg></span></button><script>
+  (() => {
+    const order = ['system', 'light', 'dark'];
+    const label = (b) => {
+      const mode = document.documentElement.dataset.mode || 'system';
+      const names = JSON.parse(b.dataset.labels || '{}');
+      const text = `${b.dataset.title}: ${names[mode] || mode}`;
+      b.setAttribute('aria-label', text);
+      b.title = text;
+    };
+    document.querySelectorAll('[data-phl-mode-switch]:not([data-ready])').forEach((b) => {
+      b.dataset.ready = '';
+      label(b);
+      b.addEventListener('click', () => {
+        const now = document.documentElement.dataset.mode || 'system';
+        const next = order[(order.indexOf(now) + 1) % order.length];
+        if (window.__phlSetMode) window.__phlSetMode(next);
+        document.querySelectorAll('[data-phl-mode-switch]').forEach(label);
+      });
+    });
+  })();
+</script><details class="phl-mobile-menu" data-phl-dropdown><summary aria-label="Menu"><span class="phl-mobile-open"><svg xmlns="http://www.w3.org/2000/svg" width="1em" height="1em" viewBox="0 0 24 24" class="phl-icon" aria-hidden="true" focusable="false"><path fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 5h16M4 12h16M4 19h16"/></svg></span><span class="phl-mobile-close"><svg xmlns="http://www.w3.org/2000/svg" width="1em" height="1em" viewBox="0 0 24 24" class="phl-icon" aria-hidden="true" focusable="false"><path fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M18 6L6 18M6 6l12 12"/></svg></span></summary><nav class="phl-mobile-panel" aria-label="Main menu"><ul class="phl-mobile-list"><li><a href="/en/blog/">All Articles</a></li><li><details><summary>Topics<svg xmlns="http://www.w3.org/2000/svg" width="1em" height="1em" viewBox="0 0 24 24" class="phl-icon phl-chevron" aria-hidden="true" focusable="false"><path fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="m6 9l6 6l6-6"/></svg></summary><ul><li><a href="/en/posts/">Topics</a></li><li><a href="/en/posts/authentik/">Authentik</a></li><li><a href="/en/posts/backup/">Backup</a></li><li><a href="/en/posts/crowdsec/">Crowdsec</a></li><li><a href="/en/posts/docker-ui/">Docker UI</a></li><li><a href="/en/posts/hardware/">Hardware</a></li><li><a href="/en/posts/media-servers/">Media Servers</a></li><li><a href="/en/posts/network/">Network</a></li><li><a href="/en/posts/nextcloud/">Nextcloud</a></li><li><a href="/en/posts/opnsense/">OPNsense</a></li><li><a href="/en/posts/pkm/">PKM</a></li><li><a href="/en/posts/podman/">Podman</a></li><li><a href="/en/posts/proxmox/">Proxmox</a></li><li><a href="/en/posts/selfhosting/">Self-hosting</a></li><li><a href="/en/posts/single-sign-on/">Single Sign On</a></li><li><a href="/en/posts/terraform/">Terraform</a></li><li><a href="/en/posts/traefik/">Traefik</a></li></ul></details></li><li><a href="/en/posts/news/">News</a></li><li><a href="/en/categories/">Categories</a></li><li><a href="/en/tools/" aria-current="page">Tools</a></li><li><a href="/en/about/">About</a></li></ul><ul class="phl-social-links phl-mobile-social" aria-label="Social links"><li><a href="https://www.youtube.com/@prohomelab" rel="me noopener noreferrer" target="_blank" aria-label="YouTube" title="YouTube" style="--phl-brand-l:#ff0000;--phl-brand-d:#ff0000" data-phl-brand><svg xmlns="http://www.w3.org/2000/svg" width="1em" height="1em" viewBox="0 0 24 24" class="phl-icon" aria-hidden="true" focusable="false"><path fill="currentColor" d="M23.498 6.186a3.02 3.02 0 0 0-2.122-2.136C19.505 3.545 12 3.545 12 3.545s-7.505 0-9.377.505A3.02 3.02 0 0 0 .502 6.186C0 8.07 0 12 0 12s0 3.93.502 5.814a3.02 3.02 0 0 0 2.122 2.136c1.871.505 9.376.505 9.376.505s7.505 0 9.377-.505a3.02 3.02 0 0 0 2.122-2.136C24 15.93 24 12 24 12s0-3.93-.502-5.814M9.545 15.568V8.432L15.818 12z"/></svg></a></li><li><a href="https://github.com/stilicho2011/ubuntu_rep" rel="me noopener noreferrer" target="_blank" aria-label="GitHub" title="GitHub" style="--phl-brand-l:#181717" data-phl-brand><svg xmlns="http://www.w3.org/2000/svg" width="1em" height="1em" viewBox="0 0 24 24" class="phl-icon" aria-hidden="true" focusable="false"><path fill="currentColor" d="M12 .297c-6.63 0-12 5.373-12 12c0 5.303 3.438 9.8 8.205 11.385c.6.113.82-.258.82-.577c0-.285-.01-1.04-.015-2.04c-3.338.724-4.042-1.61-4.042-1.61C4.422 18.07 3.633 17.7 3.633 17.7c-1.087-.744.084-.729.084-.729c1.205.084 1.838 1.236 1.838 1.236c1.07 1.835 2.809 1.305 3.495.998c.108-.776.417-1.305.76-1.605c-2.665-.3-5.466-1.332-5.466-5.93c0-1.31.465-2.38 1.235-3.22c-.135-.303-.54-1.523.105-3.176c0 0 1.005-.322 3.3 1.23c.96-.267 1.98-.399 3-.405c1.02.006 2.04.138 3 .405c2.28-1.552 3.285-1.23 3.285-1.23c.645 1.653.24 2.873.12 3.176c.765.84 1.23 1.91 1.23 3.22c0 4.61-2.805 5.625-5.475 5.92c.42.36.81 1.096.81 2.22c0 1.606-.015 2.896-.015 3.286c0 .315.21.69.825.57C20.565 22.092 24 17.592 24 12.297c0-6.627-5.373-12-12-12"/></svg></a></li><li><a href="https://t.me/stilicho2011_videos" rel="me noopener noreferrer" target="_blank" aria-label="Telegram" title="Telegram" style="--phl-brand-l:#1991cd;--phl-brand-d:#26a5e4" data-phl-brand><svg xmlns="http://www.w3.org/2000/svg" width="1em" height="1em" viewBox="0 0 24 24" class="phl-icon" aria-hidden="true" focusable="false"><path fill="currentColor" d="M11.944 0A12 12 0 0 0 0 12a12 12 0 0 0 12 12a12 12 0 0 0 12-12A12 12 0 0 0 12 0zm4.962 7.224c.1-.002.321.023.465.14a.5.5 0 0 1 .171.325c.016.093.036.306.02.472c-.18 1.898-.962 6.502-1.36 8.627c-.168.9-.499 1.201-.82 1.23c-.696.065-1.225-.46-1.9-.902c-1.056-.693-1.653-1.124-2.678-1.8c-1.185-.78-.417-1.21.258-1.91c.177-.184 3.247-2.977 3.307-3.23c.007-.032.014-.15-.056-.212s-.174-.041-.249-.024q-.159.037-5.061 3.345q-.72.495-1.302.48c-.428-.008-1.252-.241-1.865-.44c-.752-.245-1.349-.374-1.297-.789q.04-.324.893-.663q5.247-2.286 6.998-3.014c3.332-1.386 4.025-1.627 4.476-1.635"/></svg></a></li><li><a href="https://boosty.to/stilicho2011" rel="me noopener noreferrer" target="_blank" aria-label="Boosty" title="Boosty" style="--phl-brand-l:#f05822;--phl-brand-d:#f15f2c" data-phl-brand><svg xmlns="http://www.w3.org/2000/svg" width="1em" height="1em" viewBox="0 0 24 24" class="phl-icon" aria-hidden="true" focusable="false"><path fill="currentColor" d="M2.661 14.337L6.801 0h6.362L11.88 4.444l-.038.077l-3.378 11.733h3.15q-1.982 4.934-3.086 7.733c-5.816-.063-7.442-4.228-6.02-9.155M8.554 24l7.67-11.035h-3.25l2.83-7.073c4.852.508 7.137 4.33 5.791 8.952C20.16 19.81 14.344 24 8.68 24h-.127z"/></svg></a></li></ul><p class="phl-mobile-mode"><span>Color mode</span><button type="button" class="phl-mode-switch" data-phl-mode-switch data-labels="{&quot;system&quot;:&quot;System&quot;,&quot;light&quot;:&quot;Light&quot;,&quot;dark&quot;:&quot;Dark&quot;}" data-title="Color mode" aria-label="Color mode" title="Color mode"><span class="phl-mode-icon" data-for="system"><svg xmlns="http://www.w3.org/2000/svg" width="1em" height="1em" viewBox="0 0 24 24" class="phl-icon" aria-hidden="true" focusable="false"><g fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2"><rect width="20" height="14" x="2" y="3" rx="2"/><path d="M8 21h8m-4-4v4"/></g></svg></span><span class="phl-mode-icon" data-for="light"><svg xmlns="http://www.w3.org/2000/svg" width="1em" height="1em" viewBox="0 0 24 24" class="phl-icon" aria-hidden="true" focusable="false"><g fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M4.93 4.93l1.41 1.41m11.32 11.32l1.41 1.41M2 12h2m16 0h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/></g></svg></span><span class="phl-mode-icon" data-for="dark"><svg xmlns="http://www.w3.org/2000/svg" width="1em" height="1em" viewBox="0 0 24 24" class="phl-icon" aria-hidden="true" focusable="false"><path fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M20.985 12.486a9 9 0 1 1-9.473-9.472c.405-.022.617.46.402.803a6 6 0 0 0 8.268 8.268c.344-.215.825-.004.803.401"/></svg></span></button><script>
+  (() => {
+    const order = ['system', 'light', 'dark'];
+    const label = (b) => {
+      const mode = document.documentElement.dataset.mode || 'system';
+      const names = JSON.parse(b.dataset.labels || '{}');
+      const text = `${b.dataset.title}: ${names[mode] || mode}`;
+      b.setAttribute('aria-label', text);
+      b.title = text;
+    };
+    document.querySelectorAll('[data-phl-mode-switch]:not([data-ready])').forEach((b) => {
+      b.dataset.ready = '';
+      label(b);
+      b.addEventListener('click', () => {
+        const now = document.documentElement.dataset.mode || 'system';
+        const next = order[(order.indexOf(now) + 1) % order.length];
+        if (window.__phlSetMode) window.__phlSetMode(next);
+        document.querySelectorAll('[data-phl-mode-switch]').forEach(label);
+      });
+    });
+  })();
+</script></p></nav></details></div></div></header><script>
+  // Close open menus on outside click, on Escape, and when another one opens.
+  (() => {
+    if (window.__phlDropdowns) return;
+    window.__phlDropdowns = true;
+    const all = () => document.querySelectorAll('[data-phl-dropdown][open]');
+    document.addEventListener('click', (e) => {
+      all().forEach((d) => {
+        if (!d.contains(e.target)) d.removeAttribute('open');
+      });
+    });
+    document.addEventListener('keydown', (e) => {
+      if (e.key !== 'Escape') return;
+      all().forEach((d) => {
+        d.removeAttribute('open');
+        d.querySelector('summary')?.focus();
+      });
+    });
+    document.addEventListener(
+      'toggle',
+      (e) => {
+        const d = e.target;
+        if (!d.matches?.('[data-phl-dropdown]') || !d.open) return;
+        all().forEach((o) => o !== d && !o.contains(d) && o.removeAttribute('open'));
+      },
+      true,
+    );
+  })();
+</script><main class="phl-main" id="phl-content" tabindex="-1"><div class="tc hp" id="homelab-power" data-lang="en"><header class="tc-heading" data-pagefind-body><h1 data-pagefind-meta="title:Homelab Power Cost and UPS Runtime Calculator">Homelab Power &amp; UPS Calculator</h1><p>Enter your equipment wattages, electricity rate and UPS specs. Get energy cost, UPS load, Peukert-adjusted runtime estimate and a starter NUT config.</p></header><div class="tc-layout"><form id="hp-form" class="tc-panel" novalidate autocomplete="off"><div class="tc-bar"><h2>Equipment &amp; UPS</h2><button type="button" class="tc-btn" id="hp-reset">Reset</button></div><div class="hp-presets" role="group" aria-label="Example profiles (not measurements)"><button type="button" class="hp-preset" data-preset="mini-homelab" aria-pressed="true">Mini lab</button><button type="button" class="hp-preset" data-preset="cluster-rack" aria-pressed="false">3-node cluster</button><button type="button" class="hp-preset" data-preset="single-server" aria-pressed="false">Single server</button><button type="button" class="hp-preset" data-preset="nas-backup" aria-pressed="false">NAS + PBS</button></div><div class="tc-fields"><fieldset class="tc-wide hp-devices"><legend>Devices (enter your own wattages)</legend><div id="hp-devices"><div class="hp-device"><label>Device<input class="hp-name" spellcheck="false" value="Mini-PC (Proxmox)"></label><label>Qty<input class="hp-qty" type="number" inputmode="numeric" min="1" max="50" step="1" value="1"></label><label>W<input class="hp-watts" type="number" inputmode="decimal" min="0.1" step="any" value="20"></label><label>h/day<input class="hp-hours" type="number" inputmode="decimal" min="0.1" max="24" step="any" value="24"></label><label class="tc-check hp-ups-check"><input class="hp-ups" type="checkbox" checked> UPS</label><button type="button" class="tc-icon hp-remove" aria-label="Remove device" title="Remove device"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"></path></svg></button></div><div class="hp-device"><label>Device<input class="hp-name" spellcheck="false" value="Router + switch"></label><label>Qty<input class="hp-qty" type="number" inputmode="numeric" min="1" max="50" step="1" value="1"></label><label>W<input class="hp-watts" type="number" inputmode="decimal" min="0.1" step="any" value="15"></label><label>h/day<input class="hp-hours" type="number" inputmode="decimal" min="0.1" max="24" step="any" value="24"></label><label class="tc-check hp-ups-check"><input class="hp-ups" type="checkbox" checked> UPS</label><button type="button" class="tc-icon hp-remove" aria-label="Remove device" title="Remove device"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"></path></svg></button></div><div class="hp-device"><label>Device<input class="hp-name" spellcheck="false" value="Compact NAS"></label><label>Qty<input class="hp-qty" type="number" inputmode="numeric" min="1" max="50" step="1" value="1"></label><label>W<input class="hp-watts" type="number" inputmode="decimal" min="0.1" step="any" value="35"></label><label>h/day<input class="hp-hours" type="number" inputmode="decimal" min="0.1" max="24" step="any" value="24"></label><label class="tc-check hp-ups-check"><input class="hp-ups" type="checkbox" checked> UPS</label><button type="button" class="tc-icon hp-remove" aria-label="Remove device" title="Remove device"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"></path></svg></button></div></div><button type="button" class="tc-btn" id="hp-add"><span aria-hidden="true">+</span> Add device</button></fieldset><details class="tc-wide tc-group" open><summary>Electricity tariff</summary><div class="tc-fields tc-inner"><label>Currency<select name="currency"><option value="RUB">RUB (₽)</option><option value="USD" selected>USD ($)</option><option value="EUR">EUR (€)</option></select></label><label>Price per kWh<input name="tariff" type="number" inputmode="decimal" min="0" step="any" value="0.16"></label></div></details><details class="tc-wide tc-group" open><summary>UPS &amp; battery specs</summary><div class="tc-fields tc-inner"><label>Apparent power (VA)<input name="upsVa" type="number" inputmode="numeric" min="100" step="any" value="800"></label><label>Active power (W)<input name="upsMaxWatts" type="number" inputmode="numeric" min="50" step="any" value="480"></label><label>12V batteries (count)<input name="batteryCount" type="number" inputmode="numeric" min="1" max="16" step="1" value="1"></label><label>Capacity per battery (Ah)<input name="batteryAh" type="number" inputmode="decimal" min="1" step="any" value="9"></label><label>Battery health (%)<input name="batteryHealthPct" type="number" inputmode="numeric" min="20" max="100" step="1" value="85"></label><label>Inverter efficiency (%)<input name="inverterEffPct" type="number" inputmode="numeric" min="50" max="99" step="1" value="85"></label><label class="tc-wide">Shutdown margin (min)<input name="safeShutdownMin" type="number" inputmode="numeric" min="0" max="120" step="1" value="5"></label></div></details></div></form><section class="tc-panel tc-result" aria-labelledby="hp-output-title"><div class="tc-bar"><h2 id="hp-output-title" class="tc-file">summary.txt</h2><div class="tc-actions"><button type="button" class="tc-btn" id="hp-copy">Copy</button><button type="button" class="tc-btn tc-primary" id="hp-download">Download</button></div></div><div class="hp-kpis"><div class="hp-kpi"><span>Average draw</span><strong id="hp-kpi-avg">70 W</strong><small id="hp-kpi-btu">239 BTU/h</small></div><div class="hp-kpi"><span>Per month</span><strong id="hp-kpi-cost">8.18 $</strong><small id="hp-kpi-kwh">51.1 kWh</small></div><div class="hp-kpi"><span>UPS load</span><strong id="hp-kpi-load">15%</strong><small id="hp-kpi-loadw">70 / 480 W</small></div><div class="hp-kpi"><span>Runtime (est.)</span><strong id="hp-kpi-runtime">38 min</strong><small id="hp-kpi-peukert">Peukert 0.66</small></div></div><div class="hp-bar-wrap"><div class="hp-bar-head"><span>Active UPS capacity load</span><b id="hp-bar-label">14.6%</b></div><div class="hp-bar-track"><div class="hp-bar-fill" id="hp-bar-fill" data-state="ok" style="width:14.583333333333334%"></div></div></div><div id="hp-tabs" class="hp-tabs" role="tablist" aria-label="Output tabs"><button type="button" class="hp-tab" role="tab" data-tab="summary" aria-selected="true">Summary</button><button type="button" class="hp-tab" role="tab" data-tab="nut" aria-selected="false">NUT (upsmon)</button><button type="button" class="hp-tab" role="tab" data-tab="json" aria-selected="false">power-budget.json</button></div><div id="hp-status" role="status" aria-live="polite" class="tc-status-ok"><p>Estimate ready. Confirm real battery runtime with a controlled discharge test on your UPS.</p></div><pre tabindex="0" aria-label="Detailed breakdown and config"><code id="hp-output"><span class="tc-line"># Power cost &amp; UPS runtime estimate (illustrative calculation)</span>
+<span class="tc-line"></span>
+<span class="tc-line"># Equipment:</span>
+<span class="tc-line">- Mini-PC (Proxmox): 1 x 20W = 20.0W | 24 h/d | UPS | 14.6 kWh/mo | 2.34 $</span>
+<span class="tc-line">- Router + switch: 1 x 15W = 15.0W | 24 h/d | UPS | 11.0 kWh/mo | 1.75 $</span>
+<span class="tc-line">- Compact NAS: 1 x 35W = 35.0W | 24 h/d | UPS | 25.6 kWh/mo | 4.09 $</span>
+<span class="tc-line"></span>
+<span class="tc-line"># Energy totals:</span>
+<span class="tc-line">Average draw:      70.0 W</span>
+<span class="tc-line">Peak draw:         70.0 W</span>
+<span class="tc-line">Heat output:       239 BTU/h</span>
+<span class="tc-line">Per day:           1.68 kWh</span>
+<span class="tc-line">Per month:         51.1 kWh (8.18 $)</span>
+<span class="tc-line">Per year:           614 kWh (98.18 $)</span>
+<span class="tc-line">Tariff:             0.16 $/kWh</span>
+<span class="tc-line"></span>
+<span class="tc-line"># UPS estimate (AGM/VRLA, Peukert k=1.15):</span>
+<span class="tc-line">UPS load:          70.0 W / 480 W (14.6%)</span>
+<span class="tc-line">Nominal battery:   108 Wh (1 x 12V 9Ah)</span>
+<span class="tc-line">Usable energy:     44.1 Wh (health 85%, eff 85%, DoD 85%, Peukert 0.66)</span>
+<span class="tc-line">Estimated runtime: 38 min</span>
+<span class="tc-line">Wait before FSD:   32 min (shutdown margin 5 min)</span>
+</code></pre><p class="tc-local">Calculated right in your browser; nothing leaves your device. Presets are illustrative examples - replace with your own numbers.</p></section></div><section class="tool-about" aria-labelledby="tool-about-title" data-astro-cid-6hnvvix3><h2 id="tool-about-title" data-astro-cid-6hnvvix3>How to use it</h2><p data-astro-cid-6hnvvix3>Enter your devices with their wattage (measured at the wall or taken from vendor specs) and daily operating hours. The quick presets are illustrative examples for ballpark sizing only - they are not measured lab benchmarks.</p><p data-astro-cid-6hnvvix3>Under <b>UPS & battery specs</b>, enter the active watt rating (W), not just VA, along with the count and Ah rating of the 12V AGM/VRLA batteries. The calculator factors in inverter efficiency, usable depth of discharge (85%), battery health and Peukert's law (<code>k=1.15</code>) so the runtime estimate is far more realistic than naive Wh / W division.</p><p data-astro-cid-6hnvvix3>If you are also laying out compact hardware in a mini rack, try the <a href="/en/tools/rackplan/">10-inch rack planner</a>. The <b>NUT (upsmon)</b> tab gives a starter config for graceful Proxmox and NAS shutdown.</p><h2 data-astro-cid-6hnvvix3>Questions and answers</h2><h3 data-astro-cid-6hnvvix3>What is the difference between VA and Watts on a UPS?</h3><p data-astro-cid-6hnvvix3>VA (volt-amps) is apparent power, while W (watts) is the real active load the UPS can carry. Entry-level homelab units often have a power factor around <code>0.6</code> (e.g. 800 VA = 480 W), while higher-end models reach <code>0.9</code>. Always size against watts.</p><h3 data-astro-cid-6hnvvix3>Why is real UPS runtime lower than (12V * Ah) / W?</h3><p data-astro-cid-6hnvvix3>The naive formula ignores inverter losses (~85% efficiency), low-battery cutoff (~85% usable DoD), battery aging and Peukert's effect: lead-acid batteries deliver less usable capacity at higher discharge currents than their 20-hour nominal rating.</p><h3 data-astro-cid-6hnvvix3>Why keep UPS load below 80%?</h3><p data-astro-cid-6hnvvix3>HDD spin-up, CPU bursts and aging batteries can push brief draw well above steady idle levels. Leaving at least 20% headroom avoids tripping overload protection right when power fails.</p><h3 data-astro-cid-6hnvvix3>How do I gracefully shut down Proxmox or a NAS with NUT?</h3><p data-astro-cid-6hnvvix3>Use the <b>NUT (upsmon)</b> tab as a template for <code>upsmon.conf</code> and <code>upssched.conf</code>. Using <code>START-TIMER shutdown-timer</code> rides through brief power flickers and initiates clean shutdown only when the outage lasts longer than the safe wait window.</p><h3 data-astro-cid-6hnvvix3>Why should I avoid adding CPU TDP ratings for electricity costs?</h3><p data-astro-cid-6hnvvix3>TDP describes sustained peak thermal output, while homelab servers spend most of the day near idle. Use average wall draw (from specs or a meter) for realistic monthly kWh estimates.</p><h3 data-astro-cid-6hnvvix3>Why show heat output in BTU/h?</h3><p data-astro-cid-6hnvvix3>Almost all electrical draw turns into heat (1 W ≈ 3.41 BTU/h). That number helps evaluate whether a closet or 10-inch rack needs active ventilation.</p></section><section class="tc-guides hp-guides" aria-labelledby="hp-guides-title"><h2 id="hp-guides-title">Related guides</h2><ul><li><a href="/en/posts/fedora-server-nas/">DIY NAS on Fedora Server 44</a><span>OpenZFS pool, Cockpit web UI and Samba permissions.</span></li><li><a href="/en/posts/ninkear-u9-pro-homelab/">Ninkear U9 Pro as a home server</a><span>Testing a laptop as a starter Docker and Immich node.</span></li><li><a href="/en/posts/zimaboard-2-overview/">ZimaBoard 2 review</a><span>Compact x86 platform for a quiet home server.</span></li><li><a href="/en/posts/homelabbing/">What is homelabbing</a><span>How to start a homelab and plan hardware cleanly.</span></li></ul></section><template id="hp-device-template"><div class="hp-device"><label>Device<input class="hp-name" spellcheck="false" placeholder="Server"></label><label>Qty<input class="hp-qty" type="number" inputmode="numeric" min="1" max="50" step="1" value="1"></label><label>W<input class="hp-watts" type="number" inputmode="decimal" min="0.1" step="any" placeholder="25"></label><label>h/day<input class="hp-hours" type="number" inputmode="decimal" min="0.1" max="24" step="any" value="24"></label><label class="tc-check hp-ups-check"><input class="hp-ups" type="checkbox" checked> UPS</label><button type="button" class="tc-icon hp-remove" aria-label="Remove device" title="Remove device"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"></path></svg></button></div></template></div><script type="module" src="/_astro/PowerTool.astro_astro_type_script_index_0_lang.7zlfLI4y.js"></script></main><footer class="phl-footer"><div class="phl-footer-inner"><nav class="phl-footer-nav" aria-label="Footer menu"><ul><li><a href="/en/tools/traefik-compose/">Docker Compose generator</a></li><li><a href="/en/tools/compose-quadlet/">Compose to Podman Quadlet</a></li><li><a href="/en/tools/proxmox-quorum/">Proxmox quorum</a></li><li><a href="/en/tools/opnsense-vlan-planner/">VLAN planner</a></li><li><a href="/en/tools/rackplan/">Rack planner</a></li><li><a href="/en/tools/authentik-sso/">Authentik configurator</a></li><li><a href="/en/tools/backup-retention/">Backup retention</a></li><li><a href="/en/tools/docker-subnets/">Docker subnets</a></li><li><a href="/en/tools/traefik-middlewares/">Traefik Middlewares</a></li><li><a href="/en/tools/homelab-power/">Power &amp; UPS calculator</a></li><li><a href="/en/tools/zfs-calculator/">ZFS pool calculator</a></li><li><a href="/en/privacy/">Privacy policy</a></li></ul></nav><ul class="phl-social-links phl-footer-social" aria-label="Social links"><li><a href="https://www.youtube.com/@prohomelab" rel="me noopener noreferrer" target="_blank" aria-label="YouTube" title="YouTube" style="--phl-brand-l:#ff0000;--phl-brand-d:#ff0000" data-phl-brand><svg xmlns="http://www.w3.org/2000/svg" width="1em" height="1em" viewBox="0 0 24 24" class="phl-icon" aria-hidden="true" focusable="false"><path fill="currentColor" d="M23.498 6.186a3.02 3.02 0 0 0-2.122-2.136C19.505 3.545 12 3.545 12 3.545s-7.505 0-9.377.505A3.02 3.02 0 0 0 .502 6.186C0 8.07 0 12 0 12s0 3.93.502 5.814a3.02 3.02 0 0 0 2.122 2.136c1.871.505 9.376.505 9.376.505s7.505 0 9.377-.505a3.02 3.02 0 0 0 2.122-2.136C24 15.93 24 12 24 12s0-3.93-.502-5.814M9.545 15.568V8.432L15.818 12z"/></svg></a></li><li><a href="https://github.com/stilicho2011/ubuntu_rep" rel="me noopener noreferrer" target="_blank" aria-label="GitHub" title="GitHub" style="--phl-brand-l:#181717" data-phl-brand><svg xmlns="http://www.w3.org/2000/svg" width="1em" height="1em" viewBox="0 0 24 24" class="phl-icon" aria-hidden="true" focusable="false"><path fill="currentColor" d="M12 .297c-6.63 0-12 5.373-12 12c0 5.303 3.438 9.8 8.205 11.385c.6.113.82-.258.82-.577c0-.285-.01-1.04-.015-2.04c-3.338.724-4.042-1.61-4.042-1.61C4.422 18.07 3.633 17.7 3.633 17.7c-1.087-.744.084-.729.084-.729c1.205.084 1.838 1.236 1.838 1.236c1.07 1.835 2.809 1.305 3.495.998c.108-.776.417-1.305.76-1.605c-2.665-.3-5.466-1.332-5.466-5.93c0-1.31.465-2.38 1.235-3.22c-.135-.303-.54-1.523.105-3.176c0 0 1.005-.322 3.3 1.23c.96-.267 1.98-.399 3-.405c1.02.006 2.04.138 3 .405c2.28-1.552 3.285-1.23 3.285-1.23c.645 1.653.24 2.873.12 3.176c.765.84 1.23 1.91 1.23 3.22c0 4.61-2.805 5.625-5.475 5.92c.42.36.81 1.096.81 2.22c0 1.606-.015 2.896-.015 3.286c0 .315.21.69.825.57C20.565 22.092 24 17.592 24 12.297c0-6.627-5.373-12-12-12"/></svg></a></li><li><a href="https://t.me/stilicho2011_videos" rel="me noopener noreferrer" target="_blank" aria-label="Telegram" title="Telegram" style="--phl-brand-l:#1991cd;--phl-brand-d:#26a5e4" data-phl-brand><svg xmlns="http://www.w3.org/2000/svg" width="1em" height="1em" viewBox="0 0 24 24" class="phl-icon" aria-hidden="true" focusable="false"><path fill="currentColor" d="M11.944 0A12 12 0 0 0 0 12a12 12 0 0 0 12 12a12 12 0 0 0 12-12A12 12 0 0 0 12 0zm4.962 7.224c.1-.002.321.023.465.14a.5.5 0 0 1 .171.325c.016.093.036.306.02.472c-.18 1.898-.962 6.502-1.36 8.627c-.168.9-.499 1.201-.82 1.23c-.696.065-1.225-.46-1.9-.902c-1.056-.693-1.653-1.124-2.678-1.8c-1.185-.78-.417-1.21.258-1.91c.177-.184 3.247-2.977 3.307-3.23c.007-.032.014-.15-.056-.212s-.174-.041-.249-.024q-.159.037-5.061 3.345q-.72.495-1.302.48c-.428-.008-1.252-.241-1.865-.44c-.752-.245-1.349-.374-1.297-.789q.04-.324.893-.663q5.247-2.286 6.998-3.014c3.332-1.386 4.025-1.627 4.476-1.635"/></svg></a></li><li><a href="https://boosty.to/stilicho2011" rel="me noopener noreferrer" target="_blank" aria-label="Boosty" title="Boosty" style="--phl-brand-l:#f05822;--phl-brand-d:#f15f2c" data-phl-brand><svg xmlns="http://www.w3.org/2000/svg" width="1em" height="1em" viewBox="0 0 24 24" class="phl-icon" aria-hidden="true" focusable="false"><path fill="currentColor" d="M2.661 14.337L6.801 0h6.362L11.88 4.444l-.038.077l-3.378 11.733h3.15q-1.982 4.934-3.086 7.733c-5.816-.063-7.442-4.228-6.02-9.155M8.554 24l7.67-11.035h-3.25l2.83-7.073c4.852.508 7.137 4.33 5.791 8.952C20.16 19.81 14.344 24 8.68 24h-.127z"/></svg></a></li></ul><div class="phl-footer-meta"><p><span>© 2025-2026 Stilicho2011. All Rights Reserved.</span><span class="phl-footer-credit">Theme: <a href="https://prohomelab.com">ProHomeLab</a></span><button type="button" class="phl-consent-open" data-phl-consent-open hidden>Analytics settings</button></p><div class="phl-footer-tools"><a class="phl-to-top" href="#top"><svg xmlns="http://www.w3.org/2000/svg" width="1em" height="1em" viewBox="0 0 24 24" class="phl-icon" aria-hidden="true" focusable="false"><path fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="m5 12l7-7l7 7m-7 7V5"/></svg>Back to top</a></div></div></div></footer><div class="phl-consent" data-phl-consent data-mode="opt-in" role="region" aria-label="Analytics" hidden><p><span data-phl-consent-text>Allow anonymous visit statistics?</span> <a href="/en/privacy/" data-phl-consent-policy>Details</a></p><div class="phl-consent-actions"><button type="button" data-phl-consent-choice="granted">Accept</button><button type="button" data-phl-consent-choice="denied">Decline</button></div></div><script>(function(){const TEXTS = {"ru":{"lang":"ru","label":"Аналитика","text":"Разрешить обезличенную статистику посещений?","policy":"Подробнее","href":"/privacy/","granted":"Разрешить","denied":"Отказаться","seen":"Понятно"},"en":{"lang":"en","label":"Analytics","text":"Allow anonymous visit statistics?","policy":"Details","href":"/en/privacy/","granted":"Accept","denied":"Decline","seen":"OK"}};
+const PAGE = "en";
+
+      (() => {
+        const box = document.querySelector('[data-phl-consent]');
+        if (!box) return;
+        const key = 'phl-consent';
+        let saved = null;
+        try { saved = localStorage.getItem(key); } catch (e) {}
+        const texts = TEXTS;
+        const reader = window.__phlReaderLocale && window.__phlReaderLocale();
+        const tx = reader && reader !== PAGE && texts[reader];
+        if (tx) {
+          box.lang = tx.lang;
+          box.setAttribute('aria-label', tx.label);
+          box.querySelector('[data-phl-consent-text]').textContent = tx.text;
+          const pol = box.querySelector('[data-phl-consent-policy]');
+          if (pol && tx.href) { pol.textContent = tx.policy; pol.href = tx.href; }
+          box.querySelectorAll('[data-phl-consent-choice]').forEach((b) => { b.textContent = tx[b.dataset.phlConsentChoice] || b.textContent; });
+        }
+        const show = () => { box.hidden = false; };
+        if (!saved) show();
+        box.addEventListener('click', (e) => {
+          const b = e.target.closest('[data-phl-consent-choice]');
+          if (!b) return;
+          const value = b.dataset.phlConsentChoice;
+          try { localStorage.setItem(key, value); } catch (e) {}
+          box.hidden = true;
+          if (value === 'granted' && window.__phlAnalytics) window.__phlAnalytics();
+          // Declining after accepting: counters already loaded on this page stop with the next page.
+        });
+        document.querySelectorAll('[data-phl-consent-open]').forEach((el) => {
+          el.hidden = false;
+          el.addEventListener('click', (e) => { e.preventDefault(); show(); box.querySelector('button')?.focus(); });
+        });
+      })();
+    })();</script></body></html>
